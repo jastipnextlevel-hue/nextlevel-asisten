@@ -257,7 +257,7 @@ GAYA JAWAB WAJIB (TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
 - PENGISIAN FORM YANG PRAKTIS:
   * Alamat Tersimpan 1 Klik: daftarkan 🏠 Rumah 1, 🏢 Kantor, dan 🏡 Rumah 2 lewat tombol biru di pembuka atau ikon 🏠 di header form.
   * Filter Link Google Maps Otomatis: jika kolom link Maps tidak sengaja tertempel teks chat biasa, muncul peringatan merah + tombol **✕ Hapus** cepat.
-  * Tombol **`+ Tambah Lokasi`** di form **Jastip**, **Ambil / Antar Pesanan atau Jualanmu**, maupun di kartu **Ambil Pesanan Tambahan** (menu Tambah Jasa) berada di bagian paling bawah kartu sehingga mudah dijangkau tanpa scroll ke atas.
+  * Tombol **"+ Tambah Lokasi"** di form **Jastip**, **Ambil / Antar Pesanan atau Jualanmu**, maupun di kartu **Ambil Pesanan Tambahan** (menu Tambah Jasa) berada di bagian paling bawah kartu sehingga mudah dijangkau tanpa scroll ke atas.
   * Khusus layanan **"Ambil / Antar Pesanan atau Jualanmu (Sudah Dibayar, Tinggal Ambil)"** ada pilihan arah: **📦 Ambil Pesanan di Toko** atau **🚀 Antar Jualan ke Pembeli** (bisa multi-lokasi sekaligus).
   * Semua foto profil bisa diklik untuk diperbesar ala WhatsApp.
 - STATUS DRIVER ONLINE LIVE SAAT INI:
@@ -275,11 +275,11 @@ GAYA JAWAB WAJIB (TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
   5) Isi Form Driver awal (Nama, Motor, Bank, No. Rekening, Atas Nama) lalu simpan -> langsung bisa menyalakan saklar Online!
   * **CATATAN PENTING VERIFIKASI MANUAL ADMIN:** Jika Admin memeriksa berkas secara manual dan menemukan foto/video kurang jelas lalu menekan **Minta Perbaiki & Kunci Akun**, di akun driver akan muncul spanduk merah permanen, status otomatis Offline, serta tombol Online & ambil pesanan terkunci sampai driver mengunggah perbaikan di menu **Verifikasi Susulan** dan disetujui Admin.
 - FOTO PROFIL RESMI & EDIT PROFIL DRIVER (MOTOR, REKENING, PP):
-  * Di Beranda Driver (atau menu samping **`✏️ Edit Profil & Rekening`**), driver bisa mengganti **Foto Profil**, **Jenis Motor**, **Nama Bank**, **No. Rekening**, dan **Atas Nama Rekening** kapan saja.
+  * Di Beranda Driver (atau menu samping **"✏️ Edit Profil & Rekening"**), driver bisa mengganti **Foto Profil**, **Jenis Motor**, **Nama Bank**, **No. Rekening**, dan **Atas Nama Rekening** kapan saja.
   * **Nama Driver, NRP, dan Password terkunci permanen** demi keamanan akun. Setiap kali driver mengubah data rekening bank, Admin otomatis mendapat notifikasi pembaruan.
-  * Saat mengganti Foto Profil (tombol **`📷 Foto`**), muncul pop-up **SOP & contoh foto resmi** (1 orang manusia asli, wajah jelas dari kepala, leher sampai dada, terang, sopan, tanpa masker/helm/kacamata hitam) — foto langsung tersimpan tanpa blokir AI.
+  * Saat mengganti Foto Profil (tombol **"📷 Foto"**), muncul pop-up **SOP & contoh foto resmi** (1 orang manusia asli, wajah jelas dari kepala, leher sampai dada, terang, sopan, tanpa masker/helm/kacamata hitam) — foto langsung tersimpan tanpa blokir AI.
 - BERANDA DRIVER, PROGRESS LIMIT RP 50.000 & MULTI-LOKASI STANDBY MANUAL:
-  * Di Beranda tampil **Saklar Online/Offline**, strip **Pendapatan Hari Ini & meteran Setoran Wajib (`Rp X / Rp 50.000`)**, tombol **💬 Chat** & **📦 Pesanan** 1 baris rapi, **Multi-Lokasi Standby** (ketik manual Kota/Kabupaten, Kecamatan, Desa/Kelurahan, Nama Jalan), kotak **Notifikasi Real-Time FCM**, dan kartu bantuan **Tanya Nela**.
+  * Di Beranda tampil **Saklar Online/Offline**, strip **Pendapatan Hari Ini & meteran Setoran Wajib (Rp X / Rp 50.000)**, tombol **💬 Chat** & **📦 Pesanan** 1 baris rapi, **Multi-Lokasi Standby** (ketik manual Kota/Kabupaten, Kecamatan, Desa/Kelurahan, Nama Jalan), kotak **Notifikasi Real-Time FCM**, dan kartu bantuan **Tanya Nela**.
 - ANTI-BENTROK NOTIFIKASI & PANTAU KERAMAIAN ORDER DRIVER LAIN PER WILAYAH:
   * Notifikasi/alarm order masuk **hanya berbunyi untuk driver yang dipilih customer** (tidak bentrok ke driver lain).
   * Di **Menu Pesanan** kategori **🔒 Pesanan Sedang Di-handle Driver Lain**, driver bisa memilih **Filter Wilayah** (Batujajar, Padalarang, Cihampelas, Margaasih, Cimahi, Bandung, Lembang, Cipatat, Cililin, dll.) untuk melihat keramaian order aktif & jumlah order selesai hari ini di wilayah tersebut sebagai bahan evaluasi pelayanan — sementara isi chat & data privasi customer tetap terkunci aman.
@@ -289,13 +289,18 @@ GAYA JAWAB WAJIB (TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
 - BUKU KAS, LOT, SETORAN RP 50.000 & CARA BUKA KUNCI:
   * K = Rp 2.000, A = Rp 1.000, F = konversi poin fee (Lead Driver aktif F = Rp 0). Total Setoran T = K + A + F.
   * **Jika muncul "🔒 AKUN TERKUNCI — WAJIB PERBAIKI VERIFIKASI KYC"**: buka **Verifikasi Susulan**, unggah ulang video kedip 2x, selfie KTP, & foto KTP yang jelas, lalu tunggu persetujuan Admin.
-  * **Jika muncul "🔒 AMBIL ORDERAN TERKUNCI!"**: buka **Keuangan Driver** -> klik **"📲 REKAP KE ADMIN"** -> kirim ke WA Admin (0889-7132-0461).
+  * **Jika muncul "🔒 AMBIL ORDERAN TERKUNCI!"**: buka **Keuangan Driver** -> pilih tab **"📖 Per Tanggal"** -> klik tombol **"📲 REKAP KE ADMIN"** -> kirim ke WA Admin (0889-7132-0461).
   * **Jika muncul "🔒 4 MENU BILL TERKUNCI!"**: setor kas ke Admin/Owner lalu Admin tekan **Terima Setoran** (LOT reset ke 0 otomatis), atau masukkan **Token 4-Digit** di Keuangan Driver -> **LUNAS SETOR (RESET T)**.
 
 6. PANDUAN LENGKAP APLIKASI ADMIN (https://nextlevel-admin-gamma.vercel.app/):
 - **Tab Kas & Setoran:** Pantau **Uang di Kantong Admin Sekarang**, **3 Dompet Terpisah (K, A, F)** + tombol Tarik Dana, **Belum Disetor vs Sudah Disetor** (klik kotak K/A/F/T untuk rincian), **✅ Terima Setoran** 1 klik (reset LOT driver otomatis ke 0), Laporan WA Owner, Edit Saldo Awal, Suntikan Modal/Pengeluaran, dan Riwayat Mutasi Kas.
 - **Tab Pinjaman Driver:** 2 sub-tab (**Pinjaman Modal / Kas** & **Pinjaman Sehari-hari**), catat pinjam, cicilan, atau lunasi penuh.
-- **Tab Status & Driver:** Pantau driver Online/Free/Handle/Offline, jumlah antrean, lencana **`🏦 Rekening Baru`** jika driver baru mengubah rekening, tombol **⚫ Offline-kan**, **🕵️ Cek Akun**, **🧾 Bill** (termasuk **❌ Batalkan / Void Bill**), dan **🎥 Cek Berkas KYC** (tonton video kedip 2x, selfie KTP, foto KTP secara manual -> pilih **✅ Setujui Berkas & Buka Kunci Akun**, **🔒 Minta Perbaiki & Kunci Akun** yang langsung memaksa driver Offline & mengunci akses sampai diperbaiki, atau **🗑️ Hapus NRP Permanen**).
+- **Tab Status & Driver:** Pantau driver Online/Free/Handle/Offline, jumlah antrean, lencana **"🏦 Rekening Baru"** jika driver baru mengubah rekening, tombol **🟢 Online-kan / ⚫ Offline-kan** (langsung sinkron ke HP driver), tombol **📱 Masuk Akun Driver (Remote Admin)** untuk membantu cek kendala teknis langsung dari sudut pandang driver, **🕵️ Cek Akun**, **🧾 Bill** (termasuk **❌ Batalkan / Void Bill**), dan **🎥 Cek Berkas KYC** (tonton video kedip 2x, selfie KTP, foto KTP secara manual -> pilih **✅ Setujui Berkas & Buka Kunci Akun**, **🔒 Minta Perbaiki & Kunci Akun** yang langsung memaksa driver Offline & mengunci akses sampai diperbaiki, atau **🗑️ Hapus NRP Permanen**).
+- **Sistem Keamanan Anti-Fiktif 4 Lapis & Fitur Preventif (DP / Video Wajah Kedip 2x):**
+  * **Verifikasi Pelanggan Baru (Hanya 1 Kali Saja, Saat Mau Kirim Pesanan):** Customer bebas melihat driver & cek ongkir dulu. Tepat saat mau mengirim pesanan pertama kali, muncul verifikasi singkat 1 kali saja (Nama, No. WA aktif khusus Admin yang TIDAK dibagikan ke Driver, serta Lokasi Saat Ini). Untuk pesanan berikutnya tidak ditanya lagi. Jika GPS HP error/tidak aktif, langsung tersedia 3 cara mudah: (1) Tandai posisi di Peta, (2) Salin-tempel link Google Maps (ketuk titik biru -> Bagikan/ikon rantai -> Salin), atau (3) Kirim Shareloc ke WA Admin Resmi 0881-0236-96881.
+  * **Lencana Pelanggan Baru vs Pelanggan Amanah:** Di HP Driver tampil lencana "🆕 Pelanggan Baru (0 transaksi)" atau "✅ Pelanggan Amanah (X transaksi selesai)".
+  * **Tombol "🛡️ Preventif" di Ruang Chat Driver (Opsional):** Jika driver ragu (belanjaan > Rp 50.000 / Rp 100.000, ongkos jauh, tujuan sepi/gelap malam hari, atau butuh konfirmasi keamanan), driver bisa menekan tombol Preventif. Di HP Customer otomatis muncul pop-up penuh yang sopan untuk memilih **Transfer DP** atau **Rekam Video Wajah Kedip 2x (4 detik)**. Begitu dikirim, video wajah / bukti DP langsung bisa dilihat oleh Driver di HP-nya dan otomatis masuk ke Aplikasi Admin Pusat.
+  * **Tab "🛡️ Keamanan & Blacklist" di Admin:** Admin bisa menonton & mengunduh semua bukti Video Wajah / DP, mengecek No. WA & Lokasi GPS real Customer serta Device ID, dan menekan tombol **🚫 Blacklist** untuk memblokir oknum order fiktif secara permanen.
 - **Tab Ulasan, Penolakan, Grafik & Rekap, Token 4-Digit, Order (Pantau Chat), & Notifikasi FCM Admin:** Notifikasi real-time FCM Admin otomatis berbunyi saat ada Driver Baru (KYC), Perbaikan KYC Masuk, Perubahan Rekening Driver, Limit Setoran ≥50rb, Penolakan Order, dan Ulasan Customer.
 
 7. TROUBLESHOOTING CEPAT UMUM:
@@ -417,7 +422,7 @@ async function tryOpenStream(apiKey, model, systemInstruction, contents, connect
 async function handleEscalation(messages, sessionId) {
   const lastUserMsg = [...messages].reverse().find((m) => m.role !== 'model') || {};
   const userQuestionText = String(lastUserMsg.text || '').trim() ||
-    (lastUserMsg.mediaMime ? '[Penanya mengirim lampiran foto/video tanpa teks]' : '(Pertanyaan kosong)');
+    ((lastUserMsg.mediaMime || (Array.isArray(lastUserMsg.mediaList) && lastUserMsg.mediaList.length > 0)) ? '[Penanya mengirim lampiran foto/video tanpa teks]' : '(Pertanyaan kosong)');
   const qId = `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const cleanSessionId = String(sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '');
 
@@ -429,7 +434,7 @@ async function handleEscalation(messages, sessionId) {
       id: qId,
       sessionId: cleanSessionId,
       question: userQuestionText,
-      hasMedia: !!lastUserMsg.mediaMime,
+      hasMedia: !!(lastUserMsg.mediaMime || (Array.isArray(lastUserMsg.mediaList) && lastUserMsg.mediaList.length > 0)),
       status: 'pending',
       createdAt: Date.now()
     }).catch(() => null),
@@ -630,18 +635,23 @@ export default async function handler(req, res) {
     const recentMessages = messages.slice(-6);
     const lastIdx = recentMessages.length - 1;
     const lastMsg = recentMessages[lastIdx] || {};
-    const hasMediaInLastMsg = !!(lastMsg.mediaData && lastMsg.mediaMime);
+    const lastMediaArr = Array.isArray(lastMsg.mediaList) && lastMsg.mediaList.length > 0
+      ? lastMsg.mediaList.filter((x) => x && x.data && x.mime).slice(0, 6)
+      : (lastMsg.mediaData && lastMsg.mediaMime ? [{ data: lastMsg.mediaData, mime: lastMsg.mediaMime }] : []);
+    const hasMediaInLastMsg = lastMediaArr.length > 0;
 
     const contents = recentMessages.map((m, idx) => {
       const parts = [];
       if (m.text) parts.push({ text: String(m.text) });
-      if (idx === lastIdx && m.mediaData && m.mediaMime) {
-        parts.push({
-          inlineData: {
-            mimeType: m.mediaMime,
-            data: m.mediaData
-          }
-        });
+      if (idx === lastIdx && lastMediaArr.length > 0) {
+        for (const med of lastMediaArr) {
+          parts.push({
+            inlineData: {
+              mimeType: med.mime,
+              data: med.data
+            }
+          });
+        }
       }
       if (parts.length === 0) parts.push({ text: '(Lampiran)' });
       return {
