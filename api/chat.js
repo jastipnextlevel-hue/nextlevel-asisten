@@ -39,6 +39,55 @@ function summarizeLiveDrivers(standbyMap) {
   });
   return `Total ${active.length} driver sedang Online sekarang (${freeCnt} Free, ${busyCnt} Sedang Handle). Sebaran wilayah standby: ${areaLines.length > 0 ? areaLines.join('; ') : 'aktif di area NEXT LEVEL'}.`;
 }
+function getTodayIsoWib() {
+  const nowWib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const y = nowWib.getUTCFullYear();
+  const m = String(nowWib.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(nowWib.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatShortDateId(ts) {
+  if (!ts) return '';
+  try {
+    const d = new Date(ts + 7 * 60 * 60 * 1000);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return `${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  } catch (e) { return ''; }
+}
+
+function summarizeBankMenu(bankMenuMap) {
+  if (!bankMenuMap || typeof bankMenuMap !== 'object') {
+    return 'Belum ada foto menu warung tersimpan di Bank Menu saat ini.';
+  }
+  const items = Object.values(bankMenuMap)
+    .filter((m) => m && m.warungName)
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    .slice(0, 60);
+  if (items.length === 0) return 'Belum ada foto menu warung tersimpan di Bank Menu saat ini.';
+
+  const byKec = {};
+  items.forEach((m) => {
+    const kec = String(m.kecamatan || 'Umum').trim() || 'Umum';
+    if (!byKec[kec]) byKec[kec] = [];
+    const dt = formatShortDateId(m.createdAt);
+    const entry = `${m.warungName} [${m.category || 'Kuliner'}]${m.note ? ` (${m.note})` : ''}${dt ? ` — update ${dt}` : ''}`;
+    byKec[kec].push(entry);
+  });
+
+  return Object.keys(byKec).map((kec) => `- Wilayah ${kec}: ${byKec[kec].slice(0, 12).join('; ')}`).join('\n');
+}
+
+function summarizeClosedShopsToday(closedMap) {
+  if (!closedMap || typeof closedMap !== 'object') return 'Tidak ada laporan warung tutup hari ini.';
+  const items = Object.values(closedMap)
+    .filter((x) => x && x.shopName)
+    .sort((a, b) => (b.reportedAt || 0) - (a.reportedAt || 0))
+    .slice(0, 20);
+  if (items.length === 0) return 'Tidak ada laporan warung tutup hari ini.';
+  return items.map((x) => `- ${x.shopName} (${x.area || '-'}) dilaporkan ${x.statusLabel || x.status || 'Tutup'} jam ${x.time || '-'}${x.note ? ` — ${x.note}` : ''}`).join('\n');
+}
+
 let cachedDiscoveredModels = { list: [], fetchedAt: 0 };
 let lastTextModel = '';
 let lastVisionModel = '';
@@ -104,16 +153,21 @@ async function fbDelete(path) {
 }
 
 async function getOwnerDataCached() {
-  // REVISI #15: Selalu tarik segar owner_prompt & learned_sops langsung dari Firebase di setiap pertanyaan (tanpa cache basi)
-  const [promptData, learnedSopsMap, standbyMap] = await Promise.all([
+  // REVISI V22: Tarik segar seluruh data live Firebase (Prompt Owner, SOP, Driver Online, Bank Menu Warung, Laporan Toko Tutup Hari Ini)
+  const todayIso = getTodayIsoWib();
+  const [promptData, learnedSopsMap, standbyMap, bankMenuMap, closedTodayMap] = await Promise.all([
     fbGet('nela_assistant/owner_prompt', 2500),
     fbGet('nela_assistant/learned_sops', 2500),
-    fbGet('driver_standby_locations', 1800)
+    fbGet('driver_standby_locations', 1800),
+    fbGet('bank_menu_warung', 2200),
+    fbGet(`shop_status_today/${todayIso}`, 1500)
   ]);
   cachedOwnerData = {
     promptText: (promptData && promptData.text) ? promptData.text : '',
     learnedSops: learnedSopsMap || null,
     liveDriversSummary: summarizeLiveDrivers(standbyMap),
+    liveBankMenuSummary: summarizeBankMenu(bankMenuMap),
+    liveClosedShopsSummary: summarizeClosedShopsToday(closedTodayMap),
     fetchedAt: Date.now()
   };
   return cachedOwnerData;
@@ -158,7 +212,7 @@ function verifyOwnerPassword(passwordInput) {
   return { ok: true };
 }
 
-function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSummary = '', appContext = 'general', userIdentity = null) {
+function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSummary = '', appContext = 'general', userIdentity = null, liveExtra = null) {
   let priorityOverrideBlock = '';
   const hasOwnerPrompt = !!(ownerPromptText && String(ownerPromptText).trim());
   const learnedItems = (learnedSopsMap && typeof learnedSopsMap === 'object')
@@ -186,7 +240,8 @@ function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSumm
   const ctxMap = {
     customer: 'Penanya saat ini sedang membuka Nela langsung dari dalam **APLIKASI CUSTOMER**. Fokuskan panduan pada fitur Aplikasi Customer (cara pesan 4 jasa, cek ongkir/fee, cari driver, alamat tersimpan, verifikasi 1x, preventif, notifikasi, GPS) kecuali penanya menanyakan hal lain.',
     driver: 'Penanya saat ini sedang membuka Nela langsung dari dalam **APLIKASI DRIVER**. Fokuskan panduan pada fitur Aplikasi Driver (pendaftaran & KYC cek manual Admin, foto profil resmi, edit profil motor/rekening, standby manual, pop-up permintaan customer/antrean, lencana Amanah/Baru & GPS, peringatan risiko & tombol Preventif, filter wilayah orderan driver lain, buat bill lengkap uang tunggu/parkir/fee kesepakatan, keuangan/LOT/setoran) kecuali penanya menanyakan hal lain.',
-    admin: 'Penanya saat ini sedang membuka Nela langsung dari dalam **APLIKASI ADMIN**. Penanya adalah Admin operasional NEXT LEVEL; bantu dengan detail seputar seluruh 9 tab Admin: Kas & Setoran (Kantong Admin, 3 Dompet K/A/F, Terima Setoran), Pinjaman Driver, Status & Driver (Online/Offline 2-arah, Remote Akun, Cek/Kunci/Buka KYC, Void Bill), Ulasan, Penolakan, Grafik & Rekap, Generator Token 4-Digit (fungsi & cara pakai tanpa membocorkan rumus/PIN), Order & Studio Replay Testimoni 9:16, serta Tab Keamanan (Preventif, Import Kontak WA .vcf/.csv, Customer & Blacklist).'
+    customer_concierge: 'Penanya sedang berada di **HALAMAN UTAMA FULL-CHAT APLIKASI CUSTOMER (Gaya WhatsApp NEXT LEVEL)**. Kamu bertindak sebagai admin pertama yang hangat, ramah, natural seperti manusia biasa (bisa sedikit santai/senyum jika customer santai, atau sopan-rapi jika customer serius). Bantu menjawab pertanyaan ongkir, fee, rekomendasi kuliner/menu sekitar, maupun membantu menyambungkan ke driver secara mulus!',
+    admin: 'Penanya saat ini sedang membuka Nela langsung dari dalam **APLIKASI ADMIN**. Penanya adalah Admin operasional NEXT LEVEL; bantu dengan detail seputar seluruh 9 tab Admin: Kas & Setoran (Kantong Admin, 3 Dompet K/A/F, Terima Setoran), Pinjaman Driver, Status & Driver (Online/Offline 2-arah, Remote Akun, Cek/Kunci/Buka KYC, Void Bill), Ulasan, Penolakan, Grafik & Rekap, Generator Token 4-Digit (fungsi & cara pakai tanpa membocorkan rumus/PIN), Order & Studio Replay + Screenshot Status WA (PNG) + Galeri Konten/Bank Menu, serta Tab Keamanan (Preventif, Import Kontak WA .vcf/.csv, Customer & Blacklist).'
   };
   const cleanCtxKey = String(appContext || 'general').toLowerCase();
   const contextLine = ctxMap[cleanCtxKey] || 'Penanya membuka Nela dari JALUR UMUM / PUBLIK (di luar 3 aplikasi, misalnya dari link WhatsApp/Facebook/TikTok). Identifikasi apakah penanya calon Customer, calon Mitra Driver, atau sekadar tanya informasi (ongkir, fee, uang tunggu, biaya daftar gratis, sistem setoran, dll.) dan layani dengan sangat ramah, lengkap, dan membumi.';
@@ -199,7 +254,12 @@ function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSumm
   let identityPromptBlock = '';
   if (cleanCtxKey === 'driver' && uName) {
     identityPromptBlock = `IDENTITAS PENANYA (TERDETEKSI OTOMATIS DARI APLIKASI DRIVER): Nama Driver = "${uName}"${uNrp ? ` (NRP: ${uNrp})` : ''}. Sapa dengan akrab & hormat memanggil namanya, misal "Halo Kang ${uName}" atau "Halo Rekan ${uName}"! JANGAN menanyakan nama atau nomor WA-nya lagi karena sudah terdaftar sebagai mitra driver.`;
-  } else if (cleanCtxKey === 'customer' && uName) {
+  } else if ((cleanCtxKey === 'customer' || cleanCtxKey === 'customer_concierge') && uName) {
+    const savedAddrs = (userIdentity && Array.isArray(userIdentity.savedAreas) && userIdentity.savedAreas.length > 0)
+      ? ` | Alamat tersimpan: ${userIdentity.savedAreas.join(', ')}`
+      : '';
+    identityPromptBlock = `IDENTITAS PENANYA (TERDETEKSI OTOMATIS DARI APLIKASI CUSTOMER): Nama Customer = "${uName}"${uNrp ? ` (NRP: ${uNrp})` : ''}${uWa ? ' (No. WA sudah tercatat aman di Admin)' : ''}${savedAddrs}. Sapa akrab dengan menyebut namanya "Kak ${uName}"! Jika customer biasanya di area tertentu (misal Batujajar) lalu menyebut lokasi berbeda (misal Bandung), boleh basa-basi hangat alami seperti "Oh Kak ${uName} lagi di Bandung ya? 😊".${uWa ? ' JANGAN minta nomor WA-nya lagi.' : ''}`;
+  } else if (false) {
     identityPromptBlock = `IDENTITAS PENANYA (TERDETEKSI OTOMATIS DARI APLIKASI CUSTOMER): Nama Customer = "${uName}"${uNrp ? ` (NRP: ${uNrp})` : ''}${uWa ? ' (Nomor WA sudah tercatat aman di sistem)' : ''}. Sapa dengan ramah memanggil namanya, misal "Halo Kak ${uName}"!${uWa ? ' JANGAN menanyakan nama atau nomor WA-nya lagi karena sudah tercatat.' : ' Karena nomor WA-nya belum tercatat di profil, di akhir jawaban boleh selipkan kalimat sopan menanyakan nomor WA aktifnya untuk jaga-jaga jika tim ahli perlu membantu/mengoreksi via WA.'}`;
   } else if (cleanCtxKey === 'admin') {
     identityPromptBlock = 'IDENTITAS PENANYA: Admin operasional resmi NEXT LEVEL. Panggil "Admin" atau "Bos", langsung to-the-point dan tidak perlu tanya nama/WA.';
@@ -398,6 +458,32 @@ Aplikasi Admin memiliki 9 Tab Utama (semuanya tersinkron real-time ke Firebase):
   4) **[Solusi Mentok]:** Jika HP tetap tidak bisa menambahkan pintasan ke layar depan, cukup ketuk **ikon bintang (⭐) / Bookmark** di Chrome atau biarkan tab NEXT LEVEL tetap terbuka di Chrome, lalu **cek secara berkala** saat sedang memesan agar tidak ketinggalan balasan dari driver.
 
 - Jika tampilan belum terbaru atau sinyal melambat: tekan tombol biru **Refresh** di bagian atas aplikasi (cek bar sinyal di paling atas: 🟢 Bagus, 🟡 Sedang, 🔴 Jelek).
+
+7B. DATA LIVE BANK MENU WARUNG & LAPORAN TOKO TUTUP HARI INI (OTAK SERBA TAHU — ANTI SALAH WILAYAH):
+- **DAFTAR BANK MENU WARUNG TERSIMPAN (DARI DRIVER & ADMIN):**
+${(liveExtra && liveExtra.liveBankMenuSummary) || 'Belum ada data menu warung tersimpan.'}
+- **LAPORAN TOKO TUTUP / HABIS HARI INI (DARI DRIVER DI LAPANGAN):**
+${(liveExtra && liveExtra.liveClosedShopsSummary) || 'Tidak ada laporan toko tutup hari ini.'}
+- **ATURAN WAJIB REKOMENDASI MENU/WARUNG (ANTI-SALAH WILAYAH & NATURAL):**
+  * Saat customer bingung mau jastip apa atau bertanya "di [Kecamatan X] ada makanan/toko apa?", HANYA sebutkan warung yang **wilayah kecamatannya cocok** dari daftar Bank Menu di atas! DILARANG KERAS mencampur warung Batujajar ke pertanyaan Cimahi atau mengarang nama warung yang tidak ada di daftar.
+  * Sampaikan dengan gaya manusia biasa yang jujur dan ramah, sertakan tanggal update fotonya jika ada (misal: *"Setahu Nela di Batujajar ada Donat Susu Donsu, Sate Depan Lapangan Fadilah... cuma foto menunya update tanggal segitu ya Kak, takutnya ada perubahan harga nanti dicek lagi langsung sama drivernya 😊. Kakak juga bisa lihat semua foto menunya di menu titik tiga (⋮) → 🍽️ Katalog Menu & Jualan Sekitar!"*).
+  * Jika warung yang ditanya customer tercantum di **LAPORAN TOKO TUTUP HARI INI**, segera beri kabar jujur bahwa menurut laporan driver di lapangan hari ini warung tersebut sedang tutup/habis, lalu tawarkan rekomendasi lain di sekitar area tersebut!
+
+7C. FITUR TERBARU V22 DI KETIGA APLIKASI (WAJIB PAHAM 100%):
+- **Aplikasi Customer V22 (Full-Chat Gaya WhatsApp Bersama Nela):**
+  * Begitu dibuka, customer langsung masuk ke 1 layar chat bergaya WhatsApp bersama **Nela (Next Level Asisten)** — tanpa form rumit! Nela melayani wawancara santai (Nama, Layanan/Pesanan, Shareloc yang otomatis tersimpan per daerah seperti Galanggang/Ciampea/Rumah, No. WA 1x saja), lalu menampilkan pilihan driver Online (🟢 Free / 🔴 Handle-Antre) langsung di dalam chat. Jika di kecamatan tujuan semua driver sedang Offline, Nela tetap memberi tahu secara transparan lalu menawarkan driver Online kecamatan terdekat + WA Admin 0881-0236-96881.
+  * Begitu driver menerima pesanan, header chat langsung berubah menjadi nama & foto driver di room yang sama (driver bisa scroll ke atas melihat obrolan Nela & customer), dan Nela otomatis diam.
+  * **Menu Titik Tiga (⋮) pojok kanan atas Customer:** berisi **🍽️ Katalog Menu & Jualan Sekitar** (semua foto menu warung dari driver + promo/voucher aktif, filter per Kecamatan & 1-klik "Pesan Ini"), **💬 Beranda / Riwayat Chat** (daftar semua chat pesanan bersama masing-masing driver seperti WA), **🏠 Alamat Tersimpan**, **🛵 Cek Driver Online & Ulasan**, **🧮 Hitung Estimasi Ongkir & Form Pesanan**, **⭐ Penilaian & Ulasan Saya**, **🔔 Notifikasi**, **📲 Pasang ke Layar Depan**, **🔄 Refresh Halaman**, dan **📞 Hubungi Admin (0881-0236-96881)**.
+- **Aplikasi Driver V22-A:**
+  * **No. Rekening Driver selalu tercetak otomatis** di setiap struk bill (baik COD maupun Transfer/QRIS).
+  * **Label Jasa Tambahan spesifik** (misal: Fee Ambil Pesanan (Jasa Tambahan)) + daftar titik lokasi lengkap + **Link Rute Google Maps** tetap tercetak meski KM diubah manual.
+  * **Form Bill otomatis kosong** begitu bill sah tersimpan ke Firebase (tombol Tutup Bill di struk dihapus, tombol **➕ Buat Bill Susulan** tetap selalu siap dipakai).
+  * **Ceklis Produk [⬜] → [✅]** di Form Bill Jastip + pengingat melayang Nela berapa produk lagi yang belum diceklis.
+  * **Tombol Kendala tanpa tanda seru** ("Klik di sini kalau toko tutup / tidak jualan / cancel") di Jastip (Toko & per-Produk), Ambil Pesanan, dan Custom (kecuali Ojek): harga & fee Rp 0, ongkir rute + Admin Rp 1.000 tetap masuk bill.
+  * **Tombol 1-klik `✕` Hapus Link** di sebelah kanan setiap kolom link Maps, **Pop-up Konfirmasi Lengkap** sebelum cetak bill (mengecek Maps + semua produk, jumlah, harga, fee + peringatan merah jika ada produk belum diisi harganya), serta tombol **🍽️ Bank Menu** di atas keyboard chat (berbagi antar-driver + pengingat Nela tiap kirim foto).
+- **Aplikasi Admin V22-B:**
+  * **Studio Screenshot Testimoni Siap Status WA (PNG 9:16)** di Tab Order: deteksi otomatis momen menarik (sapaan ramah driver, obrolan seru/lucu, foto produk, struk bill), sensor privasi pintar (nama customer, RT/RW/alamat spesifik, link Maps rumah, no. HP & rekening disensor, sedangkan **Desa/Kecamatan** & **Nama Driver** tetap tampil!), dan 1-klik unduh gambar PNG siap Status WA/FB/TikTok.
+  * **Galeri Foto Produk & Bank Menu Warung** di Tab Order Admin: kumpulkan otomatis seluruh foto menu warung & foto produk dari chat driver, tinggal 1-klik unduh untuk konten marketing atau tambah menu/voucher baru.
 
 8. ATURAN ANTI-NGARANG (ESKALASI OWNER):
 - HANYA jika pertanyaan benar-benar di luar semua data di atas dan butuh keputusan khusus Owner (promo tanggal tertentu, kerja sama merchant khusus, komplain transaksi spesifik), balas HANYA dengan kode persis:
@@ -1055,8 +1141,15 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Format pesan tidak valid.' });
     }
 
-    const { promptText, learnedSops, liveDriversSummary } = await getOwnerDataCached();
-    const systemInstruction = buildSystemInstruction(promptText, learnedSops, liveDriversSummary, appContext || 'general', userIdentity || null);
+    const { promptText, learnedSops, liveDriversSummary, liveBankMenuSummary, liveClosedShopsSummary } = await getOwnerDataCached();
+    const systemInstruction = buildSystemInstruction(
+      promptText,
+      learnedSops,
+      liveDriversSummary,
+      appContext || 'general',
+      userIdentity || null,
+      { liveBankMenuSummary, liveClosedShopsSummary }
+    );
 
     const recentMessages = messages.slice(-6);
     const lastIdx = recentMessages.length - 1;
