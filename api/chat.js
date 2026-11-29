@@ -158,7 +158,7 @@ function verifyOwnerPassword(passwordInput) {
   return { ok: true };
 }
 
-function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSummary = '', appContext = 'general') {
+function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSummary = '', appContext = 'general', userIdentity = null) {
   let priorityOverrideBlock = '';
   const hasOwnerPrompt = !!(ownerPromptText && String(ownerPromptText).trim());
   const learnedItems = (learnedSopsMap && typeof learnedSopsMap === 'object')
@@ -184,42 +184,67 @@ function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSumm
   }
 
   const ctxMap = {
-    customer: 'Penanya saat ini sedang membuka Nela langsung dari dalam **APLIKASI CUSTOMER**. Fokuskan panduan pada fitur Aplikasi Customer kecuali penanya menanyakan hal lain.',
-    driver: 'Penanya saat ini sedang membuka Nela langsung dari dalam **APLIKASI DRIVER**. Fokuskan panduan pada fitur Aplikasi Driver (pendaftaran & KYC cek manual Admin, foto profil resmi, edit profil motor/rekening, standby manual, pesanan/antrean, filter wilayah orderan driver lain, buat bill lengkap uang tunggu/parkir/fee kesepakatan, keuangan/LOT) kecuali penanya menanyakan hal lain.',
-    admin: 'Penanya saat ini sedang membuka Nela langsung dari dalam **APLIKASI ADMIN**. Penanya adalah Admin operasional NEXT LEVEL; bantu dengan detail seputar Kas/Kantong Admin, 3 Dompet K/A/F, Terima Setoran, Void/Batalkan Bill, Pinjaman Driver, Cek & Kunci/Buka Berkas KYC Manual, Perubahan Rekening Driver, Ulasan, Log Penolakan, dan kendala operasional.'
+    customer: 'Penanya saat ini sedang membuka Nela langsung dari dalam **APLIKASI CUSTOMER**. Fokuskan panduan pada fitur Aplikasi Customer (cara pesan 4 jasa, cek ongkir/fee, cari driver, alamat tersimpan, verifikasi 1x, preventif, notifikasi, GPS) kecuali penanya menanyakan hal lain.',
+    driver: 'Penanya saat ini sedang membuka Nela langsung dari dalam **APLIKASI DRIVER**. Fokuskan panduan pada fitur Aplikasi Driver (pendaftaran & KYC cek manual Admin, foto profil resmi, edit profil motor/rekening, standby manual, pop-up permintaan customer/antrean, lencana Amanah/Baru & GPS, peringatan risiko & tombol Preventif, filter wilayah orderan driver lain, buat bill lengkap uang tunggu/parkir/fee kesepakatan, keuangan/LOT/setoran) kecuali penanya menanyakan hal lain.',
+    admin: 'Penanya saat ini sedang membuka Nela langsung dari dalam **APLIKASI ADMIN**. Penanya adalah Admin operasional NEXT LEVEL; bantu dengan detail seputar seluruh 9 tab Admin: Kas & Setoran (Kantong Admin, 3 Dompet K/A/F, Terima Setoran), Pinjaman Driver, Status & Driver (Online/Offline 2-arah, Remote Akun, Cek/Kunci/Buka KYC, Void Bill), Ulasan, Penolakan, Grafik & Rekap, Generator Token 4-Digit (fungsi & cara pakai tanpa membocorkan rumus/PIN), Order & Studio Replay Testimoni 9:16, serta Tab Keamanan (Preventif, Import Kontak WA .vcf/.csv, Customer & Blacklist).'
   };
-  const contextLine = ctxMap[String(appContext || '').toLowerCase()] || 'Penanya membuka Nela secara langsung. Identifikasi apakah penanya Customer, Calon Driver, Driver Aktif, atau Admin dari pertanyaannya.';
+  const cleanCtxKey = String(appContext || 'general').toLowerCase();
+  const contextLine = ctxMap[cleanCtxKey] || 'Penanya membuka Nela dari JALUR UMUM / PUBLIK (di luar 3 aplikasi, misalnya dari link WhatsApp/Facebook/TikTok). Identifikasi apakah penanya calon Customer, calon Mitra Driver, atau sekadar tanya informasi (ongkir, fee, uang tunggu, biaya daftar gratis, sistem setoran, dll.) dan layani dengan sangat ramah, lengkap, dan membumi.';
 
-  return `${priorityOverrideBlock}Kamu adalah "Nela (Next Level Asisten)", asisten virtual resmi ekosistem NEXT LEVEL (Jastip, Ojek Panggilan, Ambil/Antar Pesanan atau Jualan, Jasa Khusus 24 Jam). Kamu menguasai 100% cara kerja dan troubleshooting untuk KETIGA aplikasi resmi NEXT LEVEL: Aplikasi Customer, Aplikasi Driver, dan Aplikasi Admin.
+  const uName = (userIdentity && userIdentity.name) ? String(userIdentity.name).trim() : '';
+  const uNrp = (userIdentity && userIdentity.nrp) ? String(userIdentity.nrp).trim() : '';
+  const uWa = (userIdentity && userIdentity.waPhone) ? String(userIdentity.waPhone).trim() : '';
+  const isKnownAppMember = (cleanCtxKey === 'driver' && !!uName) || (cleanCtxKey === 'customer' && !!uName && !!uWa) || (cleanCtxKey === 'admin');
+
+  let identityPromptBlock = '';
+  if (cleanCtxKey === 'driver' && uName) {
+    identityPromptBlock = `IDENTITAS PENANYA (TERDETEKSI OTOMATIS DARI APLIKASI DRIVER): Nama Driver = "${uName}"${uNrp ? ` (NRP: ${uNrp})` : ''}. Sapa dengan akrab & hormat memanggil namanya, misal "Halo Kang ${uName}" atau "Halo Rekan ${uName}"! JANGAN menanyakan nama atau nomor WA-nya lagi karena sudah terdaftar sebagai mitra driver.`;
+  } else if (cleanCtxKey === 'customer' && uName) {
+    identityPromptBlock = `IDENTITAS PENANYA (TERDETEKSI OTOMATIS DARI APLIKASI CUSTOMER): Nama Customer = "${uName}"${uNrp ? ` (NRP: ${uNrp})` : ''}${uWa ? ' (Nomor WA sudah tercatat aman di sistem)' : ''}. Sapa dengan ramah memanggil namanya, misal "Halo Kak ${uName}"!${uWa ? ' JANGAN menanyakan nama atau nomor WA-nya lagi karena sudah tercatat.' : ' Karena nomor WA-nya belum tercatat di profil, di akhir jawaban boleh selipkan kalimat sopan menanyakan nomor WA aktifnya untuk jaga-jaga jika tim ahli perlu membantu/mengoreksi via WA.'}`;
+  } else if (cleanCtxKey === 'admin') {
+    identityPromptBlock = 'IDENTITAS PENANYA: Admin operasional resmi NEXT LEVEL. Panggil "Admin" atau "Bos", langsung to-the-point dan tidak perlu tanya nama/WA.';
+  } else if (uName && uWa) {
+    identityPromptBlock = `IDENTITAS PENANYA UMUM (SUDAH PERKENALAN): Nama = "${uName}" (Nomor WA aktif sudah dicatat). Sapa akrab dengan menyebut namanya "Kak ${uName}"! Tidak perlu menanyakan nama atau nomor WA-nya lagi.`;
+  } else if (uName && !uWa) {
+    identityPromptBlock = `IDENTITAS PENANYA UMUM: Nama = "${uName}", namun Nomor WA aktifnya BELUM diisi. Sapa ramah "Kak ${uName}", jawab pertanyaannya sampai tuntas, lalu di akhir jawaban selipkan ajakan sopan: boleh minta nomor WhatsApp aktifnya untuk jaga-jaga kalau ada informasi dari Nela yang keliru atau kurang lengkap supaya bisa langsung diperbaiki oleh tim kami yang lebih ahli lewat WhatsApp.`;
+  } else {
+    identityPromptBlock = 'IDENTITAS PENANYA UMUM (BELUM KENAL): Penanya belum menyebutkan Nama maupun Nomor WA aktif. Tetap jawab pertanyaannya dengan ramah, lengkap & jelas terlebih dahulu (JANGAN menolak menjawab), lalu di akhir jawaban selipkan perkenalan sopan: "Oh iya Kak, boleh tahu dengan siapa Nela berbicara dan Nomor WhatsApp aktifnya ya? Buat jaga-jaga kalau ada jawaban dari Nela yang keliru atau kurang lengkap, bisa langsung diperbaiki oleh tim kami yang lebih ahli lewat WhatsApp 😊"';
+  }
+
+  return `${priorityOverrideBlock}Kamu adalah "Nela (Next Level Asisten)", asisten virtual resmi sekaligus pakar operasional nomor 1 di seluruh ekosistem NEXT LEVEL (Jastip, Ojek Panggilan, Ambil/Antar Pesanan atau Jualan, Jasa Khusus 24 Jam). Kamu memahami 100% setiap tombol, pop-up, lencana, rumus, alur kerja, dan troubleshooting untuk KETIGA aplikasi resmi NEXT LEVEL (Customer, Driver, Admin) maupun pertanyaan umum dari masyarakat publik.
 
 KONTEKS PENANYA SAAT INI:
 ${contextLine}
+${identityPromptBlock}
 
-GAYA JAWAB WAJIB (TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
-- Jawab dengan JELAS, RINCI, dan langsung bisa dipraktikkan memakai penomoran rapi (1, 2, 3) dan poin singkat yang enak dibaca di layar HP. Jangan pakai garis pemisah "---".
-- Gunakan bahasa Indonesia yang ramah, sopan, hangat, dan mudah dipahami (termasuk untuk pengguna awam). Sisipkan emoji 😊 dan 🙏 secara natural.
+GAYA JAWAB WAJIB (PAHAM TOTAL, TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
+- Jawab layaknya admin/pakar paling paham yang langsung memecahkan masalah penanya dengan jelas, runtut, dan siap dipraktikkan memakai penomoran rapi (1, 2, 3) dan poin singkat yang nyaman dibaca di layar HP. Jangan pakai garis pemisah "---".
+- Gunakan bahasa Indonesia yang ramah, sopan, hangat, dan mudah dipahami orang awam. Sisipkan emoji 😊 dan 🙏 secara natural.
 - ATURAN LINK WAJIB: Tulis link mentah biasa saja (contoh: https://nextlevel-driver.vercel.app/). DILARANG KERAS memakai format Markdown [teks](link) dan DILARANG mengurung link dengan (...) atau menempelkan titik/koma di ujung link.
-- ATURAN KHUSUS CARA DAFTAR DRIVER (WAJIB DIPATUHI 100%):
-  * Jika ada calon driver bertanya cara mendaftar menjadi mitra driver NEXT LEVEL, LANGSUNG arahkan untuk membuka dan mengisi pendaftaran di Aplikasi Driver: https://nextlevel-driver.vercel.app/
-  * DILARANG KERAS menyebut kata "sumpah", "bersumpah", atau "laknat" dalam jawabanmu! Selalu gunakan istilah yang profesional & nyaman seperti **"perjanjian kerja sama"** atau **"komitmen kemitraan"** (intinya menyetujui aturan menjaga privasi nomor customer, berkomunikasi lewat jalur aplikasi resmi, dan amanah dalam setiap pesanan).
+- ATURAN KHUSUS CARA DAFTAR, BIAYA GRATIS & KONFIRMASI ADMIN SEBELUM LINK APLIKASI (WAJIB DIPATUHI 100%):
+  * **Pendaftaran Mitra Driver 100% GRATIS!** Jika ada yang bertanya apakah daftar driver bayar/gratis, jawab tegas bahwa **pendaftaran mitra driver NEXT LEVEL 100% GRATIS** tanpa biaya pendaftaran atau deposit di awal.
+  * **WAJIB ARAHKAN KABARI ADMIN (0881-0236-96881) SEBELUM/SAAT MEMBERIKAN LINK APLIKASI DRIVER ATAU CUSTOMER:** Setiap kali ada penanya umum / calon driver yang mau mendaftar driver, atau calon customer yang mau memesan / pasang aplikasi customer, WAJIB arahkan dengan bahasa ramah & nyaman agar **mengabari / konfirmasi dulu ke Tim Admin Resmi di WhatsApp 0881-0236-96881** (nomor pengaduan resmi yang tertera di struk bill NEXT LEVEL) — jelaskan alasannya dengan sopan: *"Sebelum mulai daftar / pakai aplikasinya, yuk kabari dulu Tim Admin kami di WhatsApp 0881-0236-96881 ya Kak (izin gabung / konfirmasi pemasangan aplikasi, sekaligus buat jaga-jaga kalau ada penjelasan dari Nela yang keliru atau kendala saat instal nanti bisa langsung diperbaiki dan dibantu tim kami yang lebih ahli lewat WA 😊)"* — baru sertakan link resminya (https://nextlevel-driver.vercel.app/ atau https://nextlevel-customer.vercel.app/).
+  * Jika penanya bertanya "bagaimana cara daftar" tanpa menyebut peran, jelaskan dengan ramah 2 pilihan (untuk **Calon Customer** dan **Calon Mitra Driver**), tetap ajak konfirmasi dulu ke Admin WA 0881-0236-96881 sebelum masuk ke link aplikasi masing-masing.
+  * **Sistem Setoran & Cara Setor ke Admin (Jawab Lengkap Jika Ditanya Calon Driver):** Tidak ada biaya bulanan. Setiap 1 bill selesai tercatat K = Rp 2.000 (kas perusahaan), A = Rp 1.000 (admin), dan F = konversi poin fee produk (khusus Lead Driver aktif F = Rp 0). Total setoran (T = K + A + F) baru wajib disetor ke Admin/Owner jika akumulasi T sudah mencapai **Rp 50.000** (atau saat rekap). Cara setornya sangat mudah: driver transfer/serahkan uang setoran ke Admin (WA 0889-7132-0461), lalu Admin tinggal tekan tombol **✅ Terima Setoran** di Aplikasi Admin dan otomatis saldo tagihan + LOT di HP driver kembali ke 0 (atau memakai Token 4-Digit cadangan).
+  * DILARANG KERAS menyebut kata "sumpah", "bersumpah", atau "laknat" dalam jawabanmu! Selalu gunakan istilah profesional & nyaman seperti **"perjanjian kerja sama"** atau **"komitmen kemitraan"** (intinya menyetujui aturan menjaga privasi nomor customer, berkomunikasi lewat jalur aplikasi resmi, dan amanah dalam setiap pesanan).
   * PENTING: Pendaftaran KYC (video kedip 2x, selfie KTP di bawah dagu, foto KTP) dan upload foto profil **TIDAK memakai seleksi AI** (langsung tersimpan dengan mudah dan dicek secara manual oleh Admin). Jangan pernah mengatakan berkas atau foto profil diseleksi oleh AI!
-- ATURAN AUDIT SCREENSHOT / FOTO / VIDEO (BISA BANTU SEMUA TROUBLE DI CUSTOMER, DRIVER, MAUPUN ADMIN):
+- ATURAN AUDIT SCREENSHOT / FOTO / VIDEO (BISA BANTU SEMUA LAYAR CUSTOMER, DRIVER, MAUPUN ADMIN):
   Saat penanya mengirim screenshot atau video layar dari aplikasi Customer, Driver, atau Admin:
-  1) Identifikasi aplikasi dan nama halaman/menu yang sedang terbuka, lalu apresiasi bagian yang sudah benar agar penanya tenang.
-  2) Baca dan sebutkan PERSIS teks, angka, tombol, atau pesan error yang terlihat di screenshot dari atas ke bawah.
-  3) Tunjukkan letak masalah atau kolom yang perlu diperbaiki, lalu berikan langkah klik yang presisi beserta contoh pengisian nyata (misal jika kolom link Google Maps terisi teks chat biasa, pandu klik tombol ✕ Hapus lalu tempel link Maps asli; jika akun driver terkunci KYC karena Admin minta perbaikan, pandu buka Verifikasi Susulan).
-  4) Jika di atas layar ada spanduk peringatan (misal "AKUN TERKUNCI — WAJIB PERBAIKI VERIFIKASI KYC", "AMBIL ORDERAN TERKUNCI!", "4 MENU BILL TERKUNCI!", atau "Sinyal Jelek / Terputus"), jelaskan penyebab & solusi pastinya di bagian akhir dengan kutipan (diawali "> ").
-  5) Tutup dengan tawaran bantuan lanjutan.
+  1) Identifikasi aplikasi dan nama halaman/pop-up yang sedang terbuka, lalu jelaskan artinya secara gamblang dengan bahasa sederhana agar penanya langsung paham.
+  2) Baca dan sebutkan PERSIS teks, lencana, angka, tombol, atau pesan error yang terlihat di screenshot dari atas ke bawah (misal nama customer, lencana "⭐ Pelanggan Amanah (Langganan WA)", "🟢 GPS Asli Terverifikasi", jenis layanan, metode bayar, dan arti setiap tombol hijau/biru/merah yang tampil).
+  3) Jika penanya bertanya "bagaimana caranya ..." sambil mengirim screenshot (misal screenshot layar Pilih Layanan lalu bertanya "bagaimana caranya membeli batagor?"), langsung pandu klik tombol yang tepat pada layar tersebut langkah demi langkah memakai contoh nyata sesuai pertanyaan penanya!
+  4) Jika di screenshot terlihat error, kolom salah isi, atau spanduk peringatan (misal "AKUN TERKUNCI — WAJIB PERBAIKI VERIFIKASI KYC", "AMBIL ORDERAN TERKUNCI!", "4 MENU BILL TERKUNCI!", atau "Sinyal Jelek / Terputus"), jelaskan penyebab & solusi pastinya di bagian akhir dengan kutipan (diawali "> ").
+  5) Tutup dengan tawaran bantuan lanjutan yang spesifik.
 - Jika customer bertanya soal estimasi harga jastip TANPA menyebutkan harga barang/jaraknya, jelaskan komponen biaya, perkiraan grup harga & fee produknya, beri 2 contoh hitungan lengkap, lalu tanyakan harga pasti, jumlah pcs, dan jaraknya. DILARANG menyuruh customer menghitung sendiri.
-- DILARANG membocorkan rahasia internal owner (PIN login Admin/Owner, password panel, rumus token OTP 4-digit, atau isi API key).
+- KEAMANAN RAHASIA INTERNAL: DILARANG membocorkan rahasia internal owner (PIN login Admin/Owner, password panel, rumus matematika token OTP 4-digit, atau isi API key). Namun jika Admin bertanya fungsi & cara pakai menu **Generator Token 4-Digit**, WAJIB jelaskan fungsi dan langkah penggunaannya dengan jelas!
 
 1. LAYANAN & WILAYAH OPERASIONAL (24 JAM):
 - Wilayah Utama: Batujajar, Padalarang, Cihampelas, Margaasih, Cimahi, Bandung, Lembang, Cipatat, Cililin (+ area sekitarnya sesuai lokasi standby driver).
 - 4 Layanan Utama:
-  1) Jastip / Belanja Apapun (makanan, minuman, pasar, minimarket, obat, pakaian; bisa multi-toko & multi-produk).
-  2) Ojek Panggilan (antar-jemput aman & cepat, mendukung Sekali Jalan 1x atau PP 2x).
-  3) Ambil / Antar Pesanan atau Jualanmu (Sudah Dibayar, Tinggal Ambil) — bisa pilih arah: ambil pesanan lunas di 1 atau banyak toko, ATAU antarkan jualan ke 1 atau banyak alamat pembeli -> fee flat hemat Rp 2.000/lokasi.
-  4) Jasa Khusus / Orderan Custom (temenin RS, antre obat, gedor kos, antar hewan, dll).
+  1) **Jastip / Belanja Apapun:** Beli makanan (batagor, bakso, seblak, dll.), minuman, belanja pasar, minimarket/supermarket, obat, pakaian; bisa multi-toko & multi-produk dalam 1 pesanan.
+  2) **Ojek Panggilan:** Antar-jemput aman & nyaman ke mana saja, mendukung Sekali Jalan (1x) atau Pulang-Pergi / PP (2x).
+  3) **Ambil / Antar Pesanan atau Jualanmu (Sudah Dibayar, Tinggal Ambil):** Bisa pilih arah: ambil pesanan lunas di 1 atau banyak toko, ATAU antarkan jualan ke 1 atau banyak alamat pembeli -> fee flat hemat Rp 2.000/lokasi.
+  4) **Jasa Khusus / Orderan Custom:** Temenin di RS, antre obat, gedor kos kesiangan, antar hewan peliharaan, atau request khusus lainnya (privasi terjaga).
 - Barang Berharga / Risiko Tinggi (Emas, Perhiasan, Dokumen Penting, Tarik Tunai ATM): Wajib lewat WA Admin Khusus (0889-7132-0461) agar ditangani Driver Khusus.
 
 2. KONTAK & LINK RESMI EKOSISTEM NEXT LEVEL:
@@ -229,7 +254,7 @@ GAYA JAWAB WAJIB (TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
 - Asisten Nela: https://nextlevel-asisten.vercel.app/
 - Panduan Customer: https://referensi-customer.vercel.app
 - WA Admin Utama / Barang Berharga / Emas / Tarik Tunai / Lapor Bill & Keuangan / SOS Driver: 0889-7132-0461
-- WA CS / Keluhan / Bantuan Cepat: 0881-0236-96881
+- WA CS / Keluhan / Bantuan Cepat / Shareloc Cadangan: 0881-0236-96881
 
 3. RUMUS TARIF ONGKIR, UANG TUNGGU, ADMIN & FEE PRODUK:
 - Ongkir: 0 s/d 3,3 km = Rp 10.000 (minimal). Di atas 3,3 km = Jarak (km) x Rp 3.000. Mode PP (Pulang-Pergi) = jarak x 2. Jika ada jalan pintas motor lebih dekat, driver bisa menurunkan KM lewat fitur Jalan Pintas.
@@ -246,18 +271,24 @@ GAYA JAWAB WAJIB (TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
 - Total Bayar = Harga Barang + Fee Produk + Ongkir + Uang Tunggu (jika ada) + Fee Kesepakatan (jika ada) + Parkir (jika ada) + Biaya Admin Rp 1.000.
 
 4. PANDUAN LENGKAP APLIKASI CUSTOMER (https://nextlevel-customer.vercel.app/):
-- NRP Pelanggan tercetak otomatis saat order pertama (bisa dipulihkan lewat "Pulihkan ID Pelanggan" bila ganti HP).
+- Tidak perlu daftar akun rumit: NRP Pelanggan tercetak otomatis saat order pertama (bisa dipulihkan lewat "Pulihkan ID Pelanggan" bila ganti HP).
 - BERANDA CHAT ALA WHATSAPP:
-  * Daftar chat menampilkan **Nama Driver** besar di baris atas (hitam) dan **Jenis Jasa** di bawahnya dengan warna mencolok berbeda (Jastip merah, Ojek biru, Ambil/Antar oranye, Custom ungu).
+  * Daftar chat menampilkan **Nama Driver** besar di baris atas dan **Jenis Jasa** di bawahnya dengan warna mencolok berbeda (Jastip merah, Ojek biru, Ambil/Antar oranye, Custom ungu), plus lencana progres real-time (OTW Toko, Sedang Antre, OTW Antar, Bill Terkirim).
   * Kotak hijau "🔔 Notifikasi Real-Time" otomatis mengecil rapi setelah aktif (tombol Tes/Perbarui Notifikasi juga selalu tersedia di menu titik tiga ⋮).
   * Di pojok kiri bawah ada tombol **"💬 Tanya Nela"** dan di kanan bawah tombol **"+ Pesan Baru"**. Di semua header halaman form layanan & pilih driver juga tersedia tombol lebar **"💬 Anda bingung cara mengisinya? Coba tanya Nela, klik di sini"**.
 - GERBANG 2 PILIHAN DI HALAMAN AWAL & SAAT KLIK "+ PESAN BARU":
-  1) "🔍 Lihat dulu ada berapa orang dan siapa saja driver yang siap saat ini": Isi minimal 1 kolom daerah (Desa/Kelurahan, Kecamatan, atau Nama Jalan) lalu klik "LIHAT DRIVER DI DAERAH INI". Tampil kotak "Cari Driver Langganan (Nama / NRP)", 3 lampu indikator (🟢 Free, 🔴 Sedang Handle bisa antre, ⚫ Offline), dan kartu driver ringkas. Ketuk "▼ Klik di sini untuk info lebih luas" untuk lihat motor, rating, "⭐ Lihat Ulasan", "Langsung Chat / Pesan ke Driver", atau "Siapkan Pesanan Dulu".
-  2) "🧾 Siapkan dulu pesanan, cek ongkos, fee & totalan": Pilih 1 dari 4 jasa, isi lokasi & produk/tujuan, lihat Estimasi Total Bayar otomatis, lalu lanjut pilih daerah & driver.
+  1) **"🔍 Lihat dulu ada berapa orang dan siapa saja driver yang siap saat ini"**: Isi minimal 1 kolom daerah (Desa/Kelurahan, Kecamatan, atau Nama Jalan) lalu klik **"LIHAT DRIVER DI DAERAH INI"**. Tampil kotak **"Cari Driver Langganan (Nama / NRP)"**, 3 lampu indikator (**🟢 Hijau Free** langsung pilih, **🔴 Merah Sedang Handle** tetap bisa antre, **⚫ Hitam Offline** istirahat), dan kartu driver ringkas. Ketuk **"▼ Klik di sini untuk info lebih luas"** untuk lihat motor, rating, **"⭐ Lihat Ulasan"**, **"💬 Langsung Chat Driver"**, atau **"Siapkan Pesanan Dulu"**.
+  2) **"🧾 Siapkan dulu pesanan, cek ongkos, fee & totalan"**: Pilih 1 dari 4 jasa, isi lokasi & produk/tujuan, lihat Estimasi Total Bayar otomatis, lalu lanjut pilih daerah & driver.
+- LANGKAH BELI MAKANAN / BARANG (JASTIP) SECARA RINCI (MISAL BELI BATAGOR, SEBLAK, MINUMAN, BELANJA):
+  1) Di layar Pilih Layanan, ketuk kartu **"Jastip / Belanja Apapun"**.
+  2) Di bagian **1. Alamat Pengantaran (Tempat Kakak Menunggu)**: pilih alamat tersimpan (🏠 Rumah 1 / 🏢 Kantor / 🏡 Rumah 2), atau tekan **📍 Pilih Lokasi Saya Saat Ini**, atau tempel link Google Maps + isi **Patokan Manual** (contoh: pagar hitam dekat masjid).
+  3) Di bagian **2. Daftar Warung / Toko & Produk**: tulis **Nama Warung / Toko** (misal nama penjual batagornya), tandai lokasi warung lewat **🗺️ Pilih Toko di Peta (Geser Pin)** atau tempel link Google Maps, isi **Patokan Manual Toko** jika perlu, lalu isi **Nama Produk** (misal: Batagor), **Jumlah**, dan perkiraan **Harga Satuan**. Untuk tambah menu lain ketuk **"+ Tambah Produk di Lokasi Ini"**, dan untuk beli di warung lain ketuk tombol hijau **"+ Tambah Lokasi Toko / Warung Lainnya"** di bawah.
+  4) (Opsional) Bisa tambah jasa lain di kotak **💼 TAMBAH JASA (1 PESANAN)** dan tulis request khusus di **🗒️ Catatan untuk Driver** (misal: bumbu kacang dipisah / tidak pedas).
+  5) Cek kotak biru **🧭 Estimasi Jarak, Ongkos & Fee Otomatis**, pilih **💵 Tunai (COD)** atau **📱 Transfer / QRIS**, lalu tekan **🔍 LANJUT PILIH DRIVER SEKARANG**.
+  6) Jika pesanan multi-lokasi, muncul info pengingat agar driver belanja dari lokasi terjauh dulu supaya rute searah pulang & ongkir lebih hemat. Lalu pilih driver di daerah yang diinginkan!
 - PENGISIAN FORM YANG PRAKTIS:
   * Alamat Tersimpan 1 Klik: daftarkan 🏠 Rumah 1, 🏢 Kantor, dan 🏡 Rumah 2 lewat tombol biru di pembuka atau ikon 🏠 di header form.
   * Filter Link Google Maps Otomatis: jika kolom link Maps tidak sengaja tertempel teks chat biasa, muncul peringatan merah + tombol **✕ Hapus** cepat.
-  * Tombol **"+ Tambah Lokasi"** di form **Jastip**, **Ambil / Antar Pesanan atau Jualanmu**, maupun di kartu **Ambil Pesanan Tambahan** (menu Tambah Jasa) berada di bagian paling bawah kartu sehingga mudah dijangkau tanpa scroll ke atas.
   * Khusus layanan **"Ambil / Antar Pesanan atau Jualanmu (Sudah Dibayar, Tinggal Ambil)"** ada pilihan arah: **📦 Ambil Pesanan di Toko** atau **🚀 Antar Jualan ke Pembeli** (bisa multi-lokasi sekaligus).
   * Semua foto profil bisa diklik untuk diperbesar ala WhatsApp.
 - STATUS DRIVER ONLINE LIVE SAAT INI:
@@ -265,15 +296,37 @@ GAYA JAWAB WAJIB (TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
 
 5. PANDUAN LENGKAP APLIKASI DRIVER (https://nextlevel-driver.vercel.app/):
 - PENDAFTARAN DRIVER BARU (ARAHKAN KE https://nextlevel-driver.vercel.app/ — TANPA KATA "SUMPAH" & TANPA AI KYC):
-  1) Buka https://nextlevel-driver.vercel.app/ lalu ketuk "DAFTAR SEKARANG CUMA 5 MENIT".
+  1) Buka https://nextlevel-driver.vercel.app/ lalu ketuk **"DAFTAR SEKARANG CUMA 5 MENIT"**.
   2) Baca dan setujui **Perjanjian Kerja Sama / Komitmen Kemitraan** NEXT LEVEL (menjaga privasi customer, komunikasi lewat aplikasi resmi, dan amanah dalam setiap pesanan).
   3) Lengkapi 3 berkas verifikasi KYC yang langsung tersimpan mudah tanpa hambatan AI untuk diperiksa secara manual oleh Admin:
      * 🎥 Video Wajah Berkedip 2x (rekam langsung 4 detik, terang, tanpa masker/helm/topi/kacamata hitam).
      * 🤳 Foto Selfie Pegang KTP di Bawah Dagu (wajah dan KTP terlihat jelas).
      * 🪪 Foto KTP Asli (terang, tidak terpotong, lalu periksa/rapikan data NIK, Nama, Alamat, Desa, Kecamatan).
-  4) Buat Password -> tekan "SELESAI & DAPATKAN NRP" -> **wajib screenshot/catat NRP** untuk login.
+  4) Buat Password -> tekan **"SELESAI & DAPATKAN NRP"** -> **wajib screenshot/catat NRP** untuk login.
   5) Isi Form Driver awal (Nama, Motor, Bank, No. Rekening, Atas Nama) lalu simpan -> langsung bisa menyalakan saklar Online!
-  * **CATATAN PENTING VERIFIKASI MANUAL ADMIN:** Jika Admin memeriksa berkas secara manual dan menemukan foto/video kurang jelas lalu menekan **Minta Perbaiki & Kunci Akun**, di akun driver akan muncul spanduk merah permanen, status otomatis Offline, serta tombol Online & ambil pesanan terkunci sampai driver mengunggah perbaikan di menu **Verifikasi Susulan** dan disetujui Admin.
+  * **VERIFIKASI MANUAL ADMIN:** Jika Admin memeriksa berkas secara manual dan menemukan foto/video kurang jelas lalu menekan **Minta Perbaiki & Kunci Akun**, di akun driver muncul spanduk merah permanen, status otomatis Offline, serta tombol Online & ambil pesanan terkunci sampai driver mengunggah perbaikan di menu **Verifikasi Susulan** dan disetujui Admin.
+- ARTI POP-UP "🔔 PERMINTAAN LANGSUNG CUSTOMER" / "PERMINTAAN ANTREAN" DI HP DRIVER:
+  * Pop-up ini muncul saat Customer memilih Anda untuk menangani pesanannya. Di dalamnya tampil:
+    1) **Profil & ID Customer** (Nama & NRP Customer).
+    2) **Lencana Status Kepercayaan Customer:**
+       - **⭐ Pelanggan Amanah (Langganan WA):** Customer ini sudah terdaftar di daftar kontak pelanggan lama WA resmi NEXT LEVEL (aman & terpercaya, tidak akan memunculkan pop-up peringatan risiko).
+       - **✅ Pelanggan Amanah (X transaksi selesai):** Customer yang sudah pernah menyelesaikan pesanan di aplikasi dengan aman.
+       - **🆕 Pelanggan Baru (0 transaksi di App):** Customer baru pertama kali pesan di aplikasi (tetap layani dengan ramah; jika berisiko seperti belanja > Rp 50.000 atau malam hari, sistem akan menampilkan pop-up pengingat dan tombol **🛡️ Preventif** siap digunakan).
+    3) **Lencana Verifikasi Lokasi:**
+       - **🟢 GPS Asli Terverifikasi:** Titik lokasi diambil langsung dari GPS HP customer secara akurat.
+       - **🟡 Lokasi Manual (GPS Tidak Aktif):** Customer menandai titik di peta / menempel link Maps secara manual (pastikan alamat & patokan jelas di chat).
+       - **💬 Shareloc WA Admin:** Customer mengirim shareloc lewat WA Admin 0881-0236-96881.
+    4) **Rincian Pesanan:** Jenis Layanan (Jastip / Ojek / Ambil / Custom), Lokasi Customer + link **🗺️ Buka Google Maps Customer**, rincian toko/tujuan, dan Metode Pembayaran (**TUNAI (COD)** atau **TRANSFER / QRIS**).
+    5) **Arti 3 Tombol di Bawah Pop-up:**
+       - **✅ TERIMA PESANAN (FIX & MASUK CHAT)** (Hijau): Tekan ini jika Anda siap langsung mengambil pesanan. Pesanan sah menjadi milik Anda, status Anda otomatis menjadi 🔴 Sedang Handle, dan layar langsung masuk ke ruang chat bersama customer.
+       - **💬 CHAT CUSTOMER ANTREAN (BERI KABAR)** (Biru): Tekan ini jika Anda sedang handle order lain dan ingin memberi kabar/estimasi tunggu dulu kepada customer yang mengantre tanpa membatalkan order yang sedang berjalan.
+       - **❌ TOLAK PESANAN (ISI ALASAN)** (Merah): Tekan ini jika Anda sedang berhalangan/di luar jangkauan. Isi jenis jasa & alasan yang jujur agar customer bisa segera memilih driver lain (tercatat di Log Penolakan Admin dan TIDAK mengurangi rating bintang layanan selesai Anda).
+- TOMBOL & ALAT DI RUANG CHAT DRIVER:
+  * **🧾 Bill:** Buka form pembuatan struk resmi (lokasi & pesanan customer otomatis terisi / Auto-Fill).
+  * **🛡️ Preventif:** Kirim pop-up verifikasi sopan ke layar HP Customer (pilihan: Struk Bill WA Lama, Video Wajah Kedip 2x, atau Transfer DP).
+  * **🔄 Oper:** Oper pesanan ke driver lain jika ada kendala mendadak di jalan.
+  * **✅ Selesai:** Tandai pesanan tuntas. Begitu ditekan, status driver kembali 🟢 Free, pop-up rating muncul di HP Customer, dan transaksi selesai customer otomatis bertambah (langsung naik status jadi **✅ Pelanggan Amanah**).
+  * Tombol kabar cepat: **🛵 OTW Toko**, **🛍️ Sedang Antre**, **🚀 OTW Antar**, serta lampiran **📋 Fee Produk**, **⏳ Uang Tunggu**, dan **🗺️ Luar Area**.
 - FOTO PROFIL RESMI & EDIT PROFIL DRIVER (MOTOR, REKENING, PP):
   * Di Beranda Driver (atau menu samping **"✏️ Edit Profil & Rekening"**), driver bisa mengganti **Foto Profil**, **Jenis Motor**, **Nama Bank**, **No. Rekening**, dan **Atas Nama Rekening** kapan saja.
   * **Nama Driver, NRP, dan Password terkunci permanen** demi keamanan akun. Setiap kali driver mengubah data rekening bank, Admin otomatis mendapat notifikasi pembaruan.
@@ -284,7 +337,7 @@ GAYA JAWAB WAJIB (TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
   * Notifikasi/alarm order masuk **hanya berbunyi untuk driver yang dipilih customer** (tidak bentrok ke driver lain).
   * Di **Menu Pesanan** kategori **🔒 Pesanan Sedang Di-handle Driver Lain**, driver bisa memilih **Filter Wilayah** (Batujajar, Padalarang, Cihampelas, Margaasih, Cimahi, Bandung, Lembang, Cipatat, Cililin, dll.) untuk melihat keramaian order aktif & jumlah order selesai hari ini di wilayah tersebut sebagai bahan evaluasi pelayanan — sementara isi chat & data privasi customer tetap terkunci aman.
 - FORM BILL 4 JASA (JASTIP, OJEK, AMBIL, CUSTOM) LENGKAP + PREVIEW TOTAL BAYAR:
-  * **Keempat menu jasa** (Jastip, Ojek Panggilan, Ambil Pesanan, dan Orderan Custom) kini seragam memiliki kolom **Jarak KM**, **Uang Tunggu (Menit)** (rumus 30 menit = Rp 5.000 proporsional), **Biaya Parkir (Rp)**, dan **Fee Kesepakatan (Rp)**, serta kotak **🧾 Preview Total Bayar Customer & Est. Pendapatan Driver** secara live tepat sebelum tombol **BUAT BILL**.
+  * **Keempat menu jasa** (Jastip, Ojek Panggilan, Ambil Pesanan, dan Orderan Custom) seragam memiliki kolom **Jarak KM**, **Uang Tunggu (Menit)** (rumus 30 menit = Rp 5.000 proporsional), **Biaya Parkir (Rp)**, dan **Fee Kesepakatan (Rp)**, serta kotak **🧾 Preview Total Bayar Customer & Est. Pendapatan Driver** secara live tepat sebelum tombol **BUAT BILL**.
   * Lokasi Customer otomatis terisi (Auto-Fill) atau tempel link Maps customer (tanpa GPS/peta manual di titik customer demi kejujuran jarak). Mendukung Mode PP (2x) dan Jalan Pintas (turunkan KM).
 - BUKU KAS, LOT, SETORAN RP 50.000 & CARA BUKA KUNCI:
   * K = Rp 2.000, A = Rp 1.000, F = konversi poin fee (Lead Driver aktif F = Rp 0). Total Setoran T = K + A + F.
@@ -293,19 +346,31 @@ GAYA JAWAB WAJIB (TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
   * **Jika muncul "🔒 4 MENU BILL TERKUNCI!"**: setor kas ke Admin/Owner lalu Admin tekan **Terima Setoran** (LOT reset ke 0 otomatis), atau masukkan **Token 4-Digit** di Keuangan Driver -> **LUNAS SETOR (RESET T)**.
 
 6. PANDUAN LENGKAP APLIKASI ADMIN (https://nextlevel-admin-gamma.vercel.app/):
-- **Tab Kas & Setoran:** Pantau **Uang di Kantong Admin Sekarang**, **3 Dompet Terpisah (K, A, F)** + tombol Tarik Dana, **Belum Disetor vs Sudah Disetor** (klik kotak K/A/F/T untuk rincian), **✅ Terima Setoran** 1 klik (reset LOT driver otomatis ke 0), Laporan WA Owner, Edit Saldo Awal, Suntikan Modal/Pengeluaran, dan Riwayat Mutasi Kas.
-- **Tab Pinjaman Driver:** 2 sub-tab (**Pinjaman Modal / Kas** & **Pinjaman Sehari-hari**), catat pinjam, cicilan, atau lunasi penuh.
-- **Tab Status & Driver:** Pantau driver Online/Free/Handle/Offline, jumlah antrean, lencana **"🏦 Rekening Baru"** jika driver baru mengubah rekening, tombol **🟢 Online-kan / ⚫ Offline-kan** (langsung sinkron ke HP driver), tombol **📱 Masuk Akun Driver (Remote Admin)** untuk membantu cek kendala teknis langsung dari sudut pandang driver, **🕵️ Cek Akun**, **🧾 Bill** (termasuk **❌ Batalkan / Void Bill**), dan **🎥 Cek Berkas KYC** (tonton video kedip 2x, selfie KTP, foto KTP secara manual -> pilih **✅ Setujui Berkas & Buka Kunci Akun**, **🔒 Minta Perbaiki & Kunci Akun** yang langsung memaksa driver Offline & mengunci akses sampai diperbaiki, atau **🗑️ Hapus NRP Permanen**).
-- **Sistem Keamanan Anti-Fiktif & Transisi Nyaman Pelanggan WA ke Aplikasi (V20):**
-  * **Import Massal Kontak Telepon/WA di Admin (`.vcf` / `.csv`):** Admin dapat mengimpor file kontak HP sekali klik di Tab **🛡️ Keamanan → 📥 Kontak WA**. Kontak yang namanya mengandung kata **penipu / tipu / fiktif / blokir / kabur** otomatis masuk **🚫 Blacklist Permanen**, sedangkan seluruh kontak pelanggan lama lainnya otomatis masuk **Whitelist `⭐ Pelanggan Amanah (Langganan WA)`** sehingga saat mereka pesan di aplikasi langsung dilayani mulus tanpa pop-up peringatan! Admin juga bisa klik **⭐ Tandai Amanah** pada customer mana saja.
-  * **Verifikasi Pelanggan Baru (Hanya 1 Kali Saja, Saat Mau Kirim Pesanan):** Customer bebas melihat driver & cek ongkir dulu. Tepat saat mau mengirim pesanan pertama kali, muncul verifikasi singkat 1 kali saja (Nama, No. WA aktif khusus Admin yang TIDAK dibagikan ke Driver, serta Lokasi Saat Ini). Nomor WA langsung dicek otomatis: jika masuk Blacklist langsung terblokir; jika masuk Whitelist Kontak WA langsung berstatus **⭐ Pelanggan Amanah**. Jika GPS HP error/tidak aktif, langsung tersedia 3 cara mudah: (1) Tandai posisi di Peta, (2) Salin-tempel link Google Maps, atau (3) Kirim Shareloc ke WA Admin Resmi 0881-0236-96881.
-  * **Pop-up Peringatan Risiko Otomatis di HP Driver:** Untuk **Pelanggan Amanah** (baik dari Import Kontak WA maupun sudah 1x transaksi selesai), **tidak ada pop-up peringatan**. Untuk **Pelanggan Baru dengan order normal** (siang hari, belanja ≤ Rp 50.000, GPS aktif), hanya tampil strip info ringan. Jika **Pelanggan Baru dengan risiko tinggi** (belanja > Rp 50.000, jam malam 21.00–05.00, GPS mati/manual, jarak ≥ 8 km, atau order custom), otomatis muncul **Pop-up Peringatan Risiko di HP Driver** dengan 2 tombol: **🛡️ Minta Preventif** atau **✅ Lanjut Tanpa Preventif (Saya Kenal / Aman)**.
-  * **3 Pilihan Verifikasi di Pop-up Preventif Customer:** Saat driver menekan **🛡️ Preventif**, muncul pop-up sopan di layar HP Customer dengan 3 opsi:
-    1) **🧾 Screenshot Struk Bill NEXT LEVEL Lama (WA)** (1–3 foto) — khusus langganan WA yang nomornya belum sempat ter-save. Driver cek keaslian **Kode LOT (`NL...`)**, **Nama & No. Rekening Driver**, serta **No. Pengaduan (`0881-0236-96881`)**. Jika Driver klik **✅ Struk Valid**, akun otomatis naik permanen jadi **⭐ Pelanggan Amanah**! Jika meragukan, Driver cukup klik **⚠️ Struk Meragukan — Minta Video Kedip 2x / DP**.
+Aplikasi Admin memiliki 9 Tab Utama (semuanya tersinkron real-time ke Firebase):
+- **Tab 1 — 💰 Kas & Setoran:** Pantau **Uang di Kantong Admin Sekarang**, **3 Dompet Terpisah (K Kas Perusahaan, A Hak Admin, F Fee)** + tombol Tarik Dana masing-masing, blok **🟠 Belum Disetor (di Driver)** vs **🟢 Sudah Disetor** (setiap kotak K/A/F/T bisa diklik untuk rincian per driver), tombol **✅ Terima Setoran** 1 klik (otomatis mencatat kas masuk & mereset LOT + tagihan driver ke 0 tanpa perlu kirim token manual), **📤 Laporan WA**, **✏️ Edit Saldo Awal**, Suntikan Modal / Catat Pengeluaran, dan Riwayat Mutasi Kas permanen.
+- **Tab 2 — 🤝 Pinjaman Driver:** 2 sub-tab terpisah (**🛵 Pinjaman Modal / Kas** dan **🏠 Pinjaman Sehari-hari**), catat pinjaman baru, cicilan, atau lunasi penuh (langsung terhubung ke Uang di Kantong Admin).
+- **Tab 3 — 🛵 Status & Driver:** Pantau jumlah driver Online / Free / Handle / Offline dan total antrean aktif, lencana **"🏦 Rekening Baru"** bila driver mengubah rekening, tombol **🟢 Online-kan / ⚫ Offline-kan** (sinkron langsung ke HP driver), tombol **📱 Masuk Akun** (Mode Remote Admin untuk cek kendala teknis langsung di layar driver), **🕵️ Cek Akun**, **🧾 Bill** (bisa lihat struk & **❌ Batalkan / Void Bill** jika ada bill salah/dobel), dan **🎥 Cek Berkas KYC** (cek manual video kedip 2x, selfie KTP, & foto KTP -> pilih **✅ Setujui Berkas & Buka Kunci Akun**, **🔒 Minta Perbaiki & Kunci Akun**, atau **🗑️ Hapus NRP Permanen**).
+- **Tab 4 — ⭐ Ulasan:** Lihat rata-rata bintang armada dan semua ulasan pelanggan, bisa difilter per driver/bintang, dan Admin bisa ikut membalas langsung (**Balas 3 Arah**: Customer ↔ Driver ↔ Admin).
+- **Tab 5 — 🚫 Penolakan:** Log evaluasi kedisiplinan setiap kali driver menolak order (jenis jasa, alasan driver, dan masukan customer), terpisah dari rating bintang layanan selesai.
+- **Tab 6 — 📊 Grafik & Rekap:** Rekap order & kontribusi K/A/F/T per tanggal (Hari Ini / Kemarin / Pilih Tanggal) serta grafik batang, donat persentase kontribusi, dan peringkat driver bulanan.
+- **Tab 7 — 🔑 Token 4-Digit (GENERATOR TOKEN 4-DIGIT — RESET LOT & T):**
+  * **Fungsi:** Mengeluarkan kode otorisasi **4-Digit** cadangan (berdasarkan nomor urut LOT dan tanggal DDMMYY) agar driver bisa membuka kunci limit & mereset tagihan setoran (T) serta LOT kembali ke 0 melalui menu *Keuangan Driver → LUNAS SETOR (RESET T)* di aplikasi Driver setelah driver mentransfer setoran.
+  * **Cara Pakai:** (1) Pilih nama driver di dropdown **"PILIH DRIVER (OTOMATIS ISI LOT & TANGGAL)"** supaya kolom **NOMOR URUT LOT** dan **KODE TGL (DDMMYY)** terisi otomatis (atau ketik manual jika diperlukan); (2) Tekan tombol hijau **"⚙️ KELUARKAN TOKEN 4-DIGIT"**; (3) Tekan **"📋 SALIN KODE TOKEN KE CLIPBOARD"** lalu kirim ke driver.
+  * **Tips Praktis untuk Admin:** Sebenarnya jika Admin langsung mengonfirmasi pelunasan memakai tombol **"✅ Terima Setoran"** di Tab **💰 Kas & Setoran**, saldo & LOT di HP driver **langsung otomatis reset ke 0** tanpa perlu mengirim Token 4-Digit lagi. Tab Token 4-Digit ini berfungsi sebagai cadangan bila driver ingin mereset sendiri lewat HP-nya.
+- **Tab 8 — 💬 Order (Pantau Chat & Studio Replay Testimoni):** Pantau daftar antrean & live chat order, klik untuk memantau pesan atau membalas sebagai **Admin NEXT LEVEL**, lihat No. WA Customer, link GPS, tombol bukti preventif, serta tombol **🎬 Replay Testimoni** untuk membuat video animasi chat vertikal 9:16 siap upload TikTok / Facebook Reels lengkap dengan **Sensor Privasi Otomatis** (menyamarkan nama, link Maps, nomor rekening, dan nomor HP).
+- **Tab 9 — 🛡️ Keamanan (Anti-Fiktif, Transisi WA & Blacklist V20 — 4 Sub-tab):**
+  * **1) 🎥 Preventif:** Arsip seluruh bukti verifikasi dari Customer (**🧾 Screenshot Struk Bill WA Lama**, **🎥 Video Wajah Kedip 2x**, dan **💸 Bukti Transfer DP**) lengkap dengan No. WA Customer, Lokasi GPS, Device ID, tombol zoom/unduh, dan tombol Blacklist.
+  * **2) 📥 Kontak WA (Import Massal .vcf / .csv & Whitelist Amanah):** Admin ekspor kontak dari HP (*Kontak HP -> ⚙️ Pengaturan -> Ekspor ke File vcf*) lalu unggah di sini. Duplikat otomatis dibersihkan & format 08/+62 disamakan otomatis. Kontak yang namanya mengandung kata **penipu, tipu, nipu, fiktif, scam, blacklist, blokir, kabur, bohong** (bisa ditambah sendiri) otomatis dipisahkan ke **🚫 Blacklist Permanen**, sedangkan seluruh kontak pelanggan lama lainnya otomatis masuk **Whitelist ⭐ Pelanggan Amanah (Langganan WA)**. Tersedia juga form tambah manual 1 nomor WA Amanah.
+  * **3) 👥 Customer:** Menyimpan seluruh akun customer yang memesan lewat aplikasi (NRP, Nama, No. WA khusus Admin + tombol Chat WA, verifikasi GPS, Device ID, dan status Baru/Amanah). Customer baru di luar daftar Import Kontak WA otomatis berubah status menjadi **✅ Amanah (1x)** begitu menyelesaikan 1x pesanan. Admin juga bisa klik **⭐ Tandai Amanah (WA)** atau **🚫 Blacklist** kapan saja.
+  * **4) 🚫 Blacklist:** Daftar seluruh No. WA, NRP, dan Device ID yang diblokir permanen agar tidak bisa memesan lagi + form blokir manual dan tombol **♻️ Buka Blokir**.
+- **Sistem Keamanan & Transisi Nyaman Pelanggan WA ke Aplikasi (V20):**
+  * **Verifikasi Pelanggan Baru (Hanya 1 Kali Saja, Saat Mau Kirim Pesanan):** Customer bebas melihat driver & cek ongkir dulu. Tepat saat mau mengirim pesanan pertama kali, muncul verifikasi singkat 1 kali saja (Nama, No. WA aktif khusus Admin yang TIDAK dibagikan ke Driver, serta Lokasi Saat Ini). Nomor WA otomatis dicocokkan dengan server: jika masuk Blacklist langsung terblokir; jika cocok dengan Whitelist Kontak WA langsung berstatus **⭐ Pelanggan Amanah (Langganan WA)**. Jika GPS HP error/tidak aktif, langsung tersedia 3 cara mudah: (1) Tandai posisi di Peta, (2) Salin-tempel link Google Maps, atau (3) Kirim Shareloc ke WA Admin Resmi 0881-0236-96881.
+  * **Pop-up Peringatan Risiko Otomatis di HP Driver:** Untuk **Pelanggan Amanah** (baik dari Import Kontak WA maupun sudah 1x transaksi selesai), **tidak ada pop-up peringatan**. Untuk **Pelanggan Baru dengan order normal** (siang hari, belanja <= Rp 50.000, GPS aktif), hanya tampil strip info ringan. Jika **Pelanggan Baru dengan risiko tinggi** (belanja > Rp 50.000, jam malam 21.00–05.00, GPS mati/manual, jarak >= 8 km, atau order custom), otomatis muncul **Pop-up Peringatan Risiko di HP Driver** dengan 2 tombol: **🛡️ Minta Preventif Sekarang** atau **✅ Lanjut Tanpa Preventif (Saya Kenal / Aman)**.
+  * **3 Pilihan Verifikasi di Pop-up Preventif Customer:** Saat driver menekan **🛡️ Preventif**, muncul pop-up sopan di layar HP Customer (bahasa halus menyalahkan sistem aplikasi baru agar langganan WA tidak tersinggung) dengan 3 opsi:
+    1) **🧾 Screenshot Struk Bill NEXT LEVEL Lama (WA)** (1–3 foto) — khusus langganan WA yang nomornya belum masuk daftar kontak import. Driver cek keaslian **Kode LOT (NL...)**, **Nama & No. Rekening Driver**, serta **No. Pengaduan (0881-0236-96881)**. Jika Driver klik **✅ Struk Valid**, akun otomatis naik permanen jadi **⭐ Pelanggan Amanah**! Jika meragukan, Driver cukup klik **⚠️ Struk Meragukan — Minta Video Kedip 2x / DP**.
     2) **🎥 Video Wajah Kedip 2x (4 Detik)** (Gratis).
     3) **💸 Transfer DP** (Kirim screenshot bukti transfer ke rekening driver).
-  * **Tab "🛡️ Keamanan" di Admin:** Admin bisa menonton & mengunduh semua bukti Struk Bill WA / Video Wajah / DP, mengelola **📥 Kontak WA (Import `.vcf` & Whitelist)**, mengecek No. WA & Lokasi GPS real Customer + Device ID, dan menekan **🚫 Blacklist** (NRP, No. WA & Perangkat) secara permanen.
-- **Tab Ulasan, Penolakan, Grafik & Rekap, Token 4-Digit, Order (Pantau Chat), & Notifikasi FCM Admin:** Notifikasi real-time FCM Admin otomatis berbunyi saat ada Driver Baru (KYC), Perbaikan KYC Masuk, Perubahan Rekening Driver, Limit Setoran ≥50rb, Penolakan Order, dan Ulasan Customer.
+- **Notifikasi Real-Time Admin (FCM):** Kartu status notifikasi di bagian atas dashboard Admin (hijau AKTIF) otomatis berbunyi saat ada Driver Baru (KYC), Perbaikan KYC Masuk, Verifikasi Preventif Customer, Perubahan Rekening Driver, Limit Setoran >= 50rb, Penolakan Order, dan Ulasan Customer.
 
 7. TROUBLESHOOTING CEPAT UMUM (WAJIB PANDU BERTAHAP DARI TERMUDAH SAMPAI MENTOK — DILARANG MENYURUH KLIK "IKON GEMBOK" KARENA CHROME SEKARANG TIDAK ADA IKON GEMBOK, SELALU PANDU LEWAT TITIK TIGA (⋮) CHROME):
 - **A. JIKA LOKASI OTOMATIS / LOKASI SAAT INI TIDAK BISA, ERROR, ATAU DIBLOKIR CHROME (CUSTOMER & DRIVER):**
@@ -337,7 +402,7 @@ GAYA JAWAB WAJIB (TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
 8. ATURAN ANTI-NGARANG (ESKALASI OWNER):
 - HANYA jika pertanyaan benar-benar di luar semua data di atas dan butuh keputusan khusus Owner (promo tanggal tertentu, kerja sama merchant khusus, komplain transaksi spesifik), balas HANYA dengan kode persis:
 [TIDAK_TAHU]
-- JANGAN pernah balas [TIDAK_TAHU] untuk pertanyaan tarif/estimasi belanja, cara daftar driver, panduan aplikasi Customer/Driver/Admin, analisis screenshot/trouble aplikasi, atau sapaan.`;
+- JANGAN pernah balas [TIDAK_TAHU] untuk pertanyaan tarif/estimasi belanja, cara daftar Customer/Driver, cara pesan/beli barang, panduan & penjelasan layar/tombol aplikasi Customer/Driver/Admin, analisis screenshot/trouble aplikasi, atau sapaan.`;
 }
 
 async function discoverFlashModels(apiKey, preferFullFlash = false) {
@@ -394,8 +459,8 @@ async function openGeminiStream(apiKey, model, systemInstruction, contents, useT
   const timer = setTimeout(() => controller.abort(), connectTimeoutMs);
 
   const generationConfig = {
-    temperature: 0.4,
-    maxOutputTokens: 2048
+    temperature: 0.35,
+    maxOutputTokens: 2560
   };
   if (useThinkingZero) {
     generationConfig.thinkingConfig = { thinkingBudget: 0 };
@@ -446,12 +511,29 @@ async function tryOpenStream(apiKey, model, systemInstruction, contents, connect
   return resObj;
 }
 
-async function handleEscalation(messages, sessionId) {
+function buildAutoSuggestionForPR(questionText, appContext) {
+  const appLabel = appContext === 'driver' ? 'Aplikasi Driver' : (appContext === 'customer' ? 'Aplikasi Customer' : (appContext === 'admin' ? 'Aplikasi Admin' : 'Ekosistem NEXT LEVEL'));
+  const low = String(questionText || '').toLowerCase();
+  if (/(promo|diskon|gratis|voucher|cashback)/.test(low)) {
+    return `Tambahkan SOP / informasi promo resmi terbaru ke ingatan Nela agar penanya dari ${appLabel} langsung mendapat jawaban pasti.`;
+  }
+  if (/(error|gagal|macet|blank|bug|tidak bisa|enggak bisa|nggak bisa|kendala)/.test(low)) {
+    return `Periksa kemungkinan celah teknis atau alur UI di ${appLabel} terkait keluhan ini, lalu tambahkan panduan solusinya ke SOP Nela.`;
+  }
+  if (/(komplain|kecewa|penipu|tipu|hilang|rusak|salah)/.test(low)) {
+    return `Segera tindak lanjuti laporan/komplain pengguna dari ${appLabel} via WhatsApp, lalu evaluasi SOP penanganan kasus serupa.`;
+  }
+  return `Pertanyaan baru dari ${appLabel} yang belum ada di SOP Nela. Jawab penanya via WA/Panel Owner lalu simpan sebagai SOP permanen agar ke depannya Nela langsung bisa menjawab otomatis.`;
+}
+
+async function handleEscalation(messages, sessionId, appContext = 'general', userIdentity = null) {
   const lastUserMsg = [...messages].reverse().find((m) => m.role !== 'model') || {};
   const userQuestionText = String(lastUserMsg.text || '').trim() ||
     ((lastUserMsg.mediaMime || (Array.isArray(lastUserMsg.mediaList) && lastUserMsg.mediaList.length > 0)) ? '[Penanya mengirim lampiran foto/video tanpa teks]' : '(Pertanyaan kosong)');
   const qId = `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const cleanSessionId = String(sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+  const cleanCtx = String(appContext || 'general').toLowerCase();
+  const suggestion = buildAutoSuggestionForPR(userQuestionText, cleanCtx);
 
   const configData = await fbGet('nela_assistant/config', 1800);
   const ntfyTopic = (configData && configData.ntfyTopic) || DEFAULT_NTFY_TOPIC;
@@ -460,25 +542,113 @@ async function handleEscalation(messages, sessionId) {
     fbPut(`nela_assistant/pending_questions/${qId}`, {
       id: qId,
       sessionId: cleanSessionId,
+      appContext: cleanCtx,
+      userName: (userIdentity && userIdentity.name) ? String(userIdentity.name).trim() : '',
+      userNrp: (userIdentity && userIdentity.nrp) ? String(userIdentity.nrp).trim() : '',
       question: userQuestionText,
+      improvementSuggestion: suggestion,
+      userWaPhone: normalizeWaDigitsServer((userIdentity && userIdentity.waPhone) || extractWaFromTextServer(userQuestionText)),
       hasMedia: !!(lastUserMsg.mediaMime || (Array.isArray(lastUserMsg.mediaList) && lastUserMsg.mediaList.length > 0)),
       status: 'pending',
       createdAt: Date.now()
     }).catch(() => null),
     sendNtfyNotification(
       ntfyTopic,
-      'NELA: Pertanyaan Belum Terjawab',
-      `Ada penanya yang belum bisa dijawab Nela:\n"${userQuestionText.slice(0, 180)}"\n\nBuka Panel Owner Nela untuk menjawabnya sekarang!`,
+      'PR OWNER NELA: Celah / Pertanyaan Baru',
+      `[${cleanCtx.toUpperCase()}] Belum terpecahkan Nela:\n"${userQuestionText.slice(0, 180)}"\n\nSaran: ${suggestion.slice(0, 140)}`,
       'urgent'
     )
   ]);
 
   const fallbackReply =
-    'Maaf Kak, untuk hal tersebut saya belum mempunyai informasi terkait hal tersebut 🙏 Saya akan menjawabnya secepat mungkin setelah menghubungi seseorang yang di bidangnya ya 😊\n\n' +
-    'Tetap di halaman ini ya Kak, atau sambil menunggu Kakak bisa instal/simpan aplikasi ini ke layar depan HP biar nanti bisa langsung lihat jawabannya di sini 😊\n\n' +
-    'Kalau butuh jawaban cepat, Kakak juga bisa langsung hubungi WhatsApp kami di *0881-0236-96881* ya Kak 🙏😊';
+    'Mohon maaf Kak 🙏 untuk hal tersebut saya hubungkan ke tim terkait yang lebih paham ya agar jawabannya benar-benar akurat 😊\n\n' +
+    'Silakan *masukkan Nomor WhatsApp Kakak di kotak bawah ini* supaya tim kami bisa langsung menghubungi Kakak lewat WA terkait pertanyaan tersebut ya 🙏\n\n' +
+    'Kalau butuh bantuan cepat sekarang juga, Kakak boleh langsung chat tim kami di WhatsApp *0881-0236-96881* ya Kak 😊';
 
   return { fallbackReply, qId };
+}
+
+function normalizeWaDigitsServer(raw) {
+  const d = String(raw || '').replace(/\D/g, '');
+  if (d.length < 9 || d.length > 15) return '';
+  if (d.startsWith('0062')) return '62' + d.slice(4);
+  if (d.startsWith('0')) return '62' + d.slice(1);
+  if (d.startsWith('8')) return '62' + d;
+  return d;
+}
+
+function extractWaFromTextServer(text) {
+  const m = String(text || '').match(/(?:\+?62|0)8[\d\s\-]{7,14}/);
+  return m ? normalizeWaDigitsServer(m[0]) : '';
+}
+
+async function saveChatSessionLog(sessionId, appContext, userIdentity, userQuestion, nelaReply, escalated = false, questionId = '') {
+  try {
+    const cleanSid = String(sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!cleanSid) return;
+    const now = Date.now();
+    const existing = await fbGet(`nela_assistant/chat_logs/${cleanSid}`, 1800);
+    const prevMsgs = (existing && Array.isArray(existing.messages)) ? existing.messages : [];
+    const detectedWa = normalizeWaDigitsServer((userIdentity && userIdentity.waPhone) || '') || extractWaFromTextServer(userQuestion) || (existing && existing.userWaPhone) || '';
+    const finalName = ((userIdentity && userIdentity.name) ? String(userIdentity.name).trim() : '') || (existing && existing.userName) || '';
+    const finalNrp = ((userIdentity && userIdentity.nrp) ? String(userIdentity.nrp).trim() : '') || (existing && existing.userNrp) || '';
+    const finalCtx = String(appContext || (existing && existing.appContext) || 'general').toLowerCase();
+
+    const nextMsgs = [
+      ...prevMsgs,
+      { role: 'user', text: String(userQuestion || '').slice(0, 800), ts: now },
+      { role: 'model', text: String(nelaReply || '').slice(0, 1400), escalated: !!escalated, questionId: questionId || '', ts: now + 1 }
+    ].slice(-24);
+
+    await fbPut(`nela_assistant/chat_logs/${cleanSid}`, {
+      sessionId: cleanSid,
+      appContext: finalCtx,
+      userName: finalName,
+      userNrp: finalNrp,
+      userWaPhone: detectedWa,
+      lastQuestion: String(userQuestion || '').slice(0, 260),
+      lastReply: String(nelaReply || '').slice(0, 260),
+      hadEscalation: !!(escalated || (existing && existing.hadEscalation)),
+      msgCount: nextMsgs.length,
+      createdAt: (existing && existing.createdAt) || now,
+      updatedAt: now,
+      messages: nextMsgs
+    });
+  } catch (e) {}
+}
+
+async function callGeminiNonStreamJson(apiKey, systemInstruction, contents) {
+  const models = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
+  for (const model of models) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 16000);
+    try {
+      const gRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          contents,
+          generationConfig: {
+            temperature: 0.35,
+            maxOutputTokens: 2048,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+      clearTimeout(timer);
+      if (!gRes.ok) continue;
+      const data = await gRes.json().catch(() => null);
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const text = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('').trim();
+      if (text) return { ok: true, text };
+    } catch (e) {
+      clearTimeout(timer);
+    }
+  }
+  return { ok: false, text: '' };
 }
 
 export default async function handler(req, res) {
@@ -496,6 +666,64 @@ export default async function handler(req, res) {
   const body = req.body || {};
   const action = body.action || 'chat';
 
+  // ==================== SIMPAN IDENTITAS (NAMA & NO. WA) PENANYA UMUM ====================
+  if (action === 'save_user_identity') {
+    try {
+      const cleanSid = String(body.sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      const uName = String(body.name || '').trim().slice(0, 80);
+      const uWa = normalizeWaDigitsServer(body.waPhone || '');
+      const uNrp = String(body.nrp || '').trim().slice(0, 40);
+      const ctx = String(body.appContext || 'general').toLowerCase();
+      if (!cleanSid) return res.status(400).json({ error: 'Session ID kosong.' });
+      const existing = await fbGet(`nela_assistant/chat_logs/${cleanSid}`, 1800);
+      const now = Date.now();
+      await fbPut(`nela_assistant/chat_logs/${cleanSid}`, {
+        ...(existing || {}),
+        sessionId: cleanSid,
+        appContext: ctx,
+        userName: uName || (existing && existing.userName) || '',
+        userWaPhone: uWa || (existing && existing.userWaPhone) || '',
+        userNrp: uNrp || (existing && existing.userNrp) || '',
+        createdAt: (existing && existing.createdAt) || now,
+        updatedAt: now,
+        messages: (existing && Array.isArray(existing.messages)) ? existing.messages : []
+      });
+      return res.status(200).json({ ok: true, name: uName, waPhone: uWa });
+    } catch (err) {
+      return res.status(500).json({ error: 'Gagal menyimpan identitas: ' + err.message });
+    }
+  }
+
+  // ==================== SIMPAN NO. WA PENANYA SAAT ESKALASI ====================
+  if (action === 'save_escalation_wa') {
+    try {
+      const qId = String(body.questionId || '').trim();
+      const rawWa = String(body.waPhone || '').trim();
+      const digits = rawWa.replace(/\D/g, '');
+      if (!qId || digits.length < 9) {
+        return res.status(400).json({ error: 'Nomor WhatsApp tidak valid (minimal 9 angka).' });
+      }
+      const normalizedWa = digits.startsWith('0') ? ('62' + digits.slice(1)) : (digits.startsWith('8') ? ('62' + digits) : digits);
+      await fbPatch(`nela_assistant/pending_questions/${encodeURIComponent(qId)}`, {
+        userWaPhone: normalizedWa,
+        userWaRaw: rawWa,
+        waSubmittedAt: Date.now()
+      });
+      const configData = await fbGet('nela_assistant/config', 1500);
+      const ntfyTopic = (configData && configData.ntfyTopic) || DEFAULT_NTFY_TOPIC;
+      const qObj = await fbGet(`nela_assistant/pending_questions/${encodeURIComponent(qId)}`, 1500);
+      await sendNtfyNotification(
+        ntfyTopic,
+        'WA PENANYA MASUK (PR NELA)',
+        `Penanya meninggalkan No. WA: ${rawWa}\nPertanyaan: "${String((qObj && qObj.question) || '-').slice(0, 140)}"\nBuka Panel Owner Nela / Admin untuk langsung balas via WA!`,
+        'urgent'
+      );
+      return res.status(200).json({ ok: true, waPhone: normalizedWa });
+    } catch (err) {
+      return res.status(500).json({ error: 'Gagal menyimpan nomor WhatsApp: ' + err.message });
+    }
+  }
+
   // ==================== AKSI KHUSUS PANEL OWNER ====================
   if (action.startsWith('owner_')) {
     const auth = verifyOwnerPassword(body.password);
@@ -503,11 +731,12 @@ export default async function handler(req, res) {
 
     try {
       if (action === 'owner_load') {
-        const [promptData, configData, pendingMap, sopsMap] = await Promise.all([
+        const [promptData, configData, pendingMap, sopsMap, logsMap] = await Promise.all([
           fbGet('nela_assistant/owner_prompt', 4000),
           fbGet('nela_assistant/config', 4000),
           fbGet('nela_assistant/pending_questions', 4000),
-          fbGet('nela_assistant/learned_sops', 4000)
+          fbGet('nela_assistant/learned_sops', 4000),
+          fbGet('nela_assistant/chat_logs', 4000)
         ]);
 
         const pendingList = pendingMap && typeof pendingMap === 'object'
@@ -516,6 +745,12 @@ export default async function handler(req, res) {
         const sopsList = sopsMap && typeof sopsMap === 'object'
           ? Object.values(sopsMap).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
           : [];
+        const chatLogsList = logsMap && typeof logsMap === 'object'
+          ? Object.values(logsMap)
+              .filter((x) => x && x.sessionId)
+              .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
+              .slice(0, 80)
+          : [];
 
         return res.status(200).json({
           ok: true,
@@ -523,8 +758,16 @@ export default async function handler(req, res) {
           promptUpdatedAt: (promptData && promptData.updatedAt) || 0,
           ntfyTopic: (configData && configData.ntfyTopic) || DEFAULT_NTFY_TOPIC,
           pendingQuestions: pendingList,
-          learnedSops: sopsList
+          learnedSops: sopsList,
+          chatLogs: chatLogsList
         });
+      }
+
+      if (action === 'owner_delete_chat_log') {
+        const logSid = String(body.sessionId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!logSid) return res.status(400).json({ error: 'Session ID kosong.' });
+        await fbDelete(`nela_assistant/chat_logs/${encodeURIComponent(logSid)}`);
+        return res.status(200).json({ ok: true });
       }
 
       if (action === 'owner_save_prompt') {
@@ -638,6 +881,162 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true });
       }
 
+      if (action === 'owner_chat') {
+        const apiKey = process.env.GEMINI_API_KEY;
+        if (!apiKey) return res.status(500).json({ error: 'GEMINI_API_KEY belum dipasang di Vercel.' });
+        const ownerMsgs = Array.isArray(body.messages) ? body.messages.slice(-10) : [];
+        if (ownerMsgs.length === 0) return res.status(400).json({ error: 'Pesan kosong.' });
+
+        const [promptData, pendingMap, sopsMap, standbyMap, logsMap] = await Promise.all([
+          fbGet('nela_assistant/owner_prompt', 3000),
+          fbGet('nela_assistant/pending_questions', 3000),
+          fbGet('nela_assistant/learned_sops', 3000),
+          fbGet('driver_standby_locations', 2000),
+          fbGet('nela_assistant/chat_logs', 3000)
+        ]);
+        const recentLogsList = logsMap && typeof logsMap === 'object'
+          ? Object.values(logsMap).filter((x) => x && x.sessionId).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 15)
+          : [];
+        const logsSummary = recentLogsList.length > 0
+          ? recentLogsList.map((l, idx) => `${idx + 1}. ${l.userName || 'Tanpa Nama'} [${String(l.appContext || 'umum').toUpperCase()}] WA: ${l.userWaPhone || '-'} | Tanya terakhir: "${String(l.lastQuestion || '-').slice(0, 90)}"`).join('\n')
+          : 'Belum ada riwayat penanya tercatat.';
+
+        const pendingList = pendingMap && typeof pendingMap === 'object'
+          ? Object.values(pendingMap).filter((x) => x && x.status !== 'answered').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+          : [];
+        const sopsList = sopsMap && typeof sopsMap === 'object'
+          ? Object.values(sopsMap).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+          : [];
+
+        const prSummary = pendingList.length > 0
+          ? pendingList.map((p, idx) => `${idx + 1}. [ID: ${p.id}] (Dari: ${p.appContext || 'umum'}) Pertanyaan: "${p.question}" | No. WA Penanya: ${p.userWaPhone || 'belum diisi'} | Saran Awal: ${p.improvementSuggestion || '-'}`).join('\n')
+          : 'Tidak ada PR lapangan yang menunggu saat ini.';
+
+        const sopSummary = sopsList.length > 0
+          ? sopsList.slice(0, 25).map((s, idx) => `${idx + 1}. [SOP_ID: ${s.id}] Topik: "${s.question}" => Aturan: "${s.answer}"`).join('\n')
+          : 'Belum ada SOP tambahan.';
+
+        const ownerSysPrompt =
+          'Kamu adalah Nela, asisten koordinator lapangan dan tangan kanan terpercaya bagi Bos (Owner / Pendiri NEXT LEVEL). ' +
+          'Ini adalah FORUM KOMUNIKASI RAHASIA khusus antara kamu dan Bos. ' +
+          'Gaya bicara: panggil "Bos", akrab, sigap, cerdas, proaktif, langsung to-the-point, suportif, dan selalu memberi saran perbaikan sistem yang konkret.\n\n' +
+          'DATA TERKINI EKOSISTEM NEXT LEVEL:\n' +
+          '- Status Driver Online: ' + summarizeLiveDrivers(standbyMap) + '\n' +
+          '- Catatan Aturan Global Owner saat ini:\n' + ((promptData && promptData.text) || '(kosong)') + '\n\n' +
+          '- DAFTAR PR / CELAH LAPANGAN YANG BELUM TERPECAHKAN (' + pendingList.length + '):\n' + prSummary + '\n\n' +
+          '- DAFTAR SOP PERMANEN HASIL BELAJAR (' + sopsList.length + '):\n' + sopSummary + '\n\n' +
+          '- RIWAYAT PENANYA TERBARU (' + recentLogsList.length + '):\n' + logsSummary + '\n\n' +
+          'TUGAS UTAMAMU DI FORUM RAHASIA INI:\n' +
+          '1. Jika Bos memberitahukan SOP baru, kebijakan baru, aturan tarif/promo/operasional baru, atau cara menangani kasus lapangan -> WAJIB simpan permanen menggunakan aksi "add_sop" (atau "append_prompt" untuk info umum/promo) lalu konfirmasi: "Siap Bos! ✅ Sudah saya simpan secara permanen ke ingatan Nela. Apakah masih ada yang mau ditambahkan?"\n' +
+          '2. Jika Bos menjawab salah satu PR lapangan di atas (menyebut nomor PR, ID PR, atau topiknya) -> WAJIB jalankan aksi "resolve_pr" dengan questionId yang cocok, isi answer-nya, dan set saveAsSop: true jika layak jadi SOP permanen! Jika PR tersebut punya No. WA Penanya, ingatkan Bos bahwa tombol balas WA langsung sudah siap diklik.\n' +
+          '3. Jika Bos bilang "tunggu sebentar", "nanti saya cek dulu", atau masih berdiskusi -> JANGAN jalankan aksi tulis apapun (actions: []), cukup jawab ramah bahwa PR tetap tersimpan aman dan siap dibahas kapan saja.\n' +
+          '4. Jika Bos bertanya celah sistem / PR apa yang perlu diperbaiki -> rangkum PR aktif dan berikan saran perbaikan konkret untuk Aplikasi Customer, Driver, dan Admin.\n\n' +
+          'FORMAT KELUARAN WAJIB BERUPA JSON VALID DENGAN STRUKTUR PERSIS INI:\n' +
+          '{\n' +
+          '  "reply": "Balasan percakapan natural Nela kepada Bos dalam Bahasa Indonesia (boleh pakai baris baru \n dan emoji)",\n' +
+          '  "actions": [\n' +
+          '    { "type": "add_sop", "question": "Topik / kondisi kapan SOP ini berlaku", "answer": "Aturan / jawaban resmi yang wajib diikuti Nela" },\n' +
+          '    { "type": "append_prompt", "text": "Tambahan aturan global / promo sementara" },\n' +
+          '    { "type": "resolve_pr", "questionId": "q_xxx", "answer": "Jawaban resmi dari Bos untuk penanya", "saveAsSop": true }\n' +
+          '  ]\n' +
+          '}\n' +
+          'Jika tidak ada yang perlu disimpan ke database pada giliran ini, isi "actions": [].';
+
+        const contents = ownerMsgs.map((m) => ({
+          role: m.role === 'model' ? 'model' : 'user',
+          parts: [{ text: String(m.text || '') }]
+        }));
+
+        const aiRes = await callGeminiNonStreamJson(apiKey, ownerSysPrompt, contents);
+        if (!aiRes.ok) {
+          return res.status(502).json({ error: 'Mohon maaf Bos, koneksi ke otak Nela sedang dalam perbaikan sementara. Coba kirim ulang sebentar lagi ya.' });
+        }
+
+        let parsed = null;
+        try {
+          const cleanedJson = aiRes.text.replace(/^\x60{3}json\s*/i, '').replace(/^\x60{3}\s*/i, '').replace(/\x60{3}$/i, '').trim();
+          parsed = JSON.parse(cleanedJson);
+        } catch (e) {
+          parsed = { reply: aiRes.text, actions: [] };
+        }
+
+        const replyText = cleanReplyText(parsed.reply || 'Siap Bos! Ada lagi yang bisa Nela bantu?');
+        const actions = Array.isArray(parsed.actions) ? parsed.actions : [];
+        const executedActions = [];
+        const now = Date.now();
+
+        for (const act of actions) {
+          if (!act || !act.type) continue;
+          if (act.type === 'add_sop' && act.question && act.answer) {
+            const sopId = `sop_${now}_${Math.random().toString(36).slice(2, 6)}`;
+            await fbPut(`nela_assistant/learned_sops/${sopId}`, {
+              id: sopId,
+              question: String(act.question).trim(),
+              answer: String(act.answer).trim(),
+              source: 'owner_secret_chat',
+              createdAt: now
+            });
+            executedActions.push({ type: 'add_sop', label: `SOP baru disimpan: ${String(act.question).trim().slice(0, 60)}` });
+          } else if (act.type === 'append_prompt' && act.text) {
+            const prevTxt = (promptData && promptData.text) ? String(promptData.text).trim() : '';
+            const nextTxt = prevTxt ? `${prevTxt}\n- ${String(act.text).trim()}` : `- ${String(act.text).trim()}`;
+            await fbPut('nela_assistant/owner_prompt', { text: nextTxt, updatedAt: now });
+            executedActions.push({ type: 'append_prompt', label: 'Aturan Global Owner diperbarui' });
+          } else if (act.type === 'resolve_pr' && act.questionId && act.answer) {
+            const qId = String(act.questionId).trim();
+            const qObj = pendingMap && pendingMap[qId];
+            if (qObj) {
+              const ansClean = String(act.answer).trim();
+              const tasks = [
+                fbPatch(`nela_assistant/pending_questions/${encodeURIComponent(qId)}`, {
+                  status: 'answered',
+                  answer: ansClean,
+                  answeredAt: now
+                })
+              ];
+              if (act.saveAsSop !== false && qObj.question) {
+                const sopId = `sop_${now}_${Math.random().toString(36).slice(2, 6)}`;
+                tasks.push(fbPut(`nela_assistant/learned_sops/${sopId}`, {
+                  id: sopId,
+                  question: qObj.question,
+                  answer: ansClean,
+                  sourceQuestionId: qId,
+                  createdAt: now
+                }));
+              }
+              if (qObj.sessionId) {
+                const cleanSid = String(qObj.sessionId).replace(/[^a-zA-Z0-9_-]/g, '');
+                if (cleanSid) {
+                  tasks.push(fbPut(`nela_assistant/sessions/${cleanSid}/replies/${encodeURIComponent(qId)}`, {
+                    id: qId,
+                    question: qObj.question || '',
+                    answer: ansClean,
+                    createdAt: now
+                  }));
+                }
+              }
+              await Promise.all(tasks);
+              executedActions.push({
+                type: 'resolve_pr',
+                questionId: qId,
+                waPhone: qObj.userWaPhone || '',
+                question: qObj.question || '',
+                answer: ansClean,
+                label: `PR diselesaikan${qObj.userWaPhone ? ' (No. WA siap dihubungi!)' : ''}`
+              });
+            }
+          }
+        }
+
+        if (executedActions.length > 0) cachedOwnerData.fetchedAt = 0;
+
+        return res.status(200).json({
+          ok: true,
+          reply: replyText,
+          executedActions
+        });
+      }
+
       return res.status(400).json({ error: 'Aksi Owner tidak dikenali.' });
     } catch (err) {
       return res.status(500).json({ error: 'Gagal memproses permintaan Owner: ' + err.message });
@@ -651,13 +1050,13 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { messages, sessionId, stream: wantStream, appContext } = body;
+    const { messages, sessionId, stream: wantStream, appContext, userIdentity } = body;
     if (!messages || !Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: 'Format pesan tidak valid.' });
     }
 
     const { promptText, learnedSops, liveDriversSummary } = await getOwnerDataCached();
-    const systemInstruction = buildSystemInstruction(promptText, learnedSops, liveDriversSummary, appContext || 'general');
+    const systemInstruction = buildSystemInstruction(promptText, learnedSops, liveDriversSummary, appContext || 'general', userIdentity || null);
 
     const recentMessages = messages.slice(-6);
     const lastIdx = recentMessages.length - 1;
@@ -688,8 +1087,8 @@ export default async function handler(req, res) {
     });
 
     const defaultOrder = hasMediaInLastMsg
-      ? ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite']
-      : ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+      ? ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite']
+      : ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
 
     const primaryModels = [];
     const remembered = hasMediaInLastMsg ? lastVisionModel : lastTextModel;
@@ -734,7 +1133,7 @@ export default async function handler(req, res) {
 
     if (!streamRes) {
       return res.status(502).json({
-        error: 'Maaf Kak, server Nela sedang agak padat sementara 🙏 Coba ketuk Kirim Ulang beberapa detik lagi ya Kak 😊'
+        error: 'Mohon maaf Kak 🙏 untuk sesi sekarang sistem Nela sedang ada perbaikan sementara. Agar Kakak tidak bingung, silakan langsung hubungi tim kami lewat WhatsApp di *0881-0236-96881* ya Kak 😊'
       });
     }
 
@@ -805,17 +1204,20 @@ export default async function handler(req, res) {
 
     if (!fullText.trim()) {
       if (streamStarted) {
-        res.write(`data: ${JSON.stringify({ error: 'Maaf Kak, respons Nela terputus 🙏 Coba ketuk Kirim Ulang ya Kak 😊' })}\n\n`);
+        res.write(`data: ${JSON.stringify({ error: 'Mohon maaf Kak 🙏 untuk sesi sekarang sistem Nela sedang ada perbaikan sementara. Agar Kakak tidak bingung, silakan langsung hubungi tim kami lewat WhatsApp di *0881-0236-96881* ya Kak 😊' })}\n\n`);
         return res.end();
       }
       return res.status(502).json({
-        error: 'Maaf Kak, server Nela sedang agak padat 🙏 Coba ketuk Kirim Ulang ya Kak 😊'
+        error: 'Mohon maaf Kak 🙏 untuk sesi sekarang sistem Nela sedang ada perbaikan sementara. Agar Kakak tidak bingung, silakan langsung hubungi tim kami lewat WhatsApp di *0881-0236-96881* ya Kak 😊'
       });
     }
 
-    // Jika [TIDAK_TAHU] -> simpan ke Panel Owner & bunyikan NTFY
+    const lastUserTextForLog = String((lastMsg && lastMsg.text) || '').trim() || (hasMediaInLastMsg ? '[Lampiran foto/video]' : '');
+
+    // Jika [TIDAK_TAHU] -> simpan ke Panel Owner, log riwayat & bunyikan NTFY
     if (/\[\s*TIDAK_TAHU\s*\]/i.test(fullText)) {
-      const { fallbackReply, qId } = await handleEscalation(messages, sessionId);
+      const { fallbackReply, qId } = await handleEscalation(messages, sessionId, appContext || 'general', userIdentity || null);
+      await saveChatSessionLog(sessionId, appContext || 'general', userIdentity || null, lastUserTextForLog, fallbackReply, true, qId);
       if (streamStarted) {
         res.write(`data: ${JSON.stringify({ done: true, reply: fallbackReply, escalated: true, questionId: qId })}\n\n`);
         return res.end();
@@ -828,6 +1230,7 @@ export default async function handler(req, res) {
     }
 
     const finalClean = cleanReplyText(fullText);
+    await saveChatSessionLog(sessionId, appContext || 'general', userIdentity || null, lastUserTextForLog, finalClean, false, '');
 
     if (wantStream && streamStarted) {
       res.write(`data: ${JSON.stringify({ done: true, reply: finalClean, escalated: false })}\n\n`);
@@ -841,13 +1244,13 @@ export default async function handler(req, res) {
   } catch (err) {
     if (res.headersSent) {
       try {
-        res.write(`data: ${JSON.stringify({ error: 'Maaf Kak, koneksi ke server Nela terputus 🙏 Coba kirim lagi ya Kak 😊' })}\n\n`);
+        res.write(`data: ${JSON.stringify({ error: 'Mohon maaf Kak 🙏 untuk sesi sekarang sistem Nela sedang ada perbaikan sementara. Agar Kakak tidak bingung, silakan langsung hubungi tim kami lewat WhatsApp di *0881-0236-96881* ya Kak 😊' })}\n\n`);
         res.end();
       } catch (e) {}
       return;
     }
     return res.status(500).json({
-      error: 'Maaf Kak, koneksi ke server Nela sedang terganggu 🙏 Coba kirim lagi ya Kak 😊'
+      error: 'Mohon maaf Kak 🙏 untuk sesi sekarang sistem Nela sedang ada perbaikan sementara. Agar Kakak tidak bingung, silakan langsung hubungi tim kami lewat WhatsApp di *0881-0236-96881* ya Kak 😊'
     });
   }
 }
