@@ -893,7 +893,186 @@
       padding-bottom: 6px !important;
     }
 
-  </style>
+  
+/* ==================== REVISI V21: FORUM RAHASIA BOS <-> NELA & WA ESKALASI ==================== */
+.owner-chat-shell {
+  display: flex;
+  flex-direction: column;
+  height: calc(88vh - 125px);
+  min-height: 360px;
+}
+.owner-chat-msgs {
+  flex: 1;
+  overflow-y: auto;
+  background: #efeae2;
+  background-image: radial-gradient(#d6cfc7 1px, transparent 1px);
+  background-size: 16px 16px;
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1.5px solid #cbd5e1;
+}
+.oc-bub {
+  max-width: 88%;
+  padding: 8px 11px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  word-break: break-word;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+}
+.oc-bub.nela {
+  align-self: flex-start;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 11px 11px 11px 0;
+  border-left: 3px solid #16a34a;
+}
+.oc-bub.bos {
+  align-self: flex-end;
+  background: #d9fdd3;
+  color: #0f172a;
+  border-radius: 11px 11px 0 11px;
+}
+.oc-action-pill {
+  margin-top: 6px;
+  background: #ecfdf5;
+  border: 1px solid #34d399;
+  color: #065f46;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.owner-chat-composer {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  align-items: flex-end;
+}
+.owner-chat-composer textarea {
+  flex: 1;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  resize: none;
+  max-height: 90px;
+  outline: none;
+  font-family: inherit;
+}
+.owner-chat-composer textarea:focus { border-color: #16a34a; }
+.owner-quick-chips {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 6px 0 2px 0;
+  scrollbar-width: none;
+}
+.owner-quick-chips::-webkit-scrollbar { display: none; }
+.owner-qchip {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  border-radius: 999px;
+  padding: 5px 9px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.esc-wa-form {
+  margin-top: 8px;
+  background: #f0fdf4;
+  border: 1.5px solid #22c55e;
+  border-radius: 11px;
+  padding: 9px;
+}
+.esc-wa-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.esc-wa-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1.5px solid #86efac;
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  outline: none;
+}
+.esc-wa-row button {
+  background: #16a34a;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 7px 11px;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+
+/* ==================== REVISI V21.2: KARTU PERKENALAN UMUM & RIWAYAT PENANYA OWNER ==================== */
+.public-intro-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
+  border: 2px solid #22c55e;
+  border-radius: 14px;
+  padding: 11px 12px;
+  box-shadow: 0 3px 10px rgba(22, 163, 74, 0.14);
+  align-self: stretch;
+}
+.public-intro-card input {
+  width: 100%;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  outline: none;
+  background: #ffffff;
+  margin-top: 4px;
+}
+.public-intro-card input:focus { border-color: #16a34a; }
+.log-user-card {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-left: 4px solid #2563eb;
+  border-radius: 12px;
+  padding: 10px 11px;
+  margin-bottom: 9px;
+}
+.log-user-card.from-general { border-left-color: #16a34a; }
+.log-user-card.from-driver  { border-left-color: #ea580c; }
+.log-user-card.from-customer{ border-left-color: #7c3aed; }
+.log-transcript-box {
+  margin-top: 8px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.log-msg-row {
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 11.2px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+.log-msg-row.u { background: #dcfce7; color: #052e16; }
+.log-msg-row.m { background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0; }
+
+</style>
 </head>
 <body>
 
@@ -1021,19 +1200,40 @@
       </div>
     </div>
 
-    <div class="owner-tabs">
-      <button type="button" id="tabBtnPrompt" class="owner-tab-btn active" onclick="switchOwnerTab('prompt')">
-        <span>📝 Prompt &amp; Aturan</span>
+    <div class="owner-tabs" style="grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; padding:8px 8px 0 8px;">
+      <button type="button" id="tabBtnChatBos" class="owner-tab-btn active" style="font-size:11px; padding:8px 2px;" onclick="switchOwnerTab('chatbos')">
+        <span>💬 Bos</span>
       </button>
-      <button type="button" id="tabBtnPending" class="owner-tab-btn" onclick="switchOwnerTab('pending')">
-        <span>❓ Pertanyaan Masuk</span>
+      <button type="button" id="tabBtnPending" class="owner-tab-btn" style="font-size:11px; padding:8px 2px;" onclick="switchOwnerTab('pending')">
+        <span>📋 PR</span>
         <span id="pendingCountBadge" class="tab-count-badge hidden">0</span>
+      </button>
+      <button type="button" id="tabBtnLogs" class="owner-tab-btn" style="font-size:11px; padding:8px 2px;" onclick="switchOwnerTab('logs')">
+        <span>👥 Riwayat</span>
+        <span id="logsCountBadge" class="tab-count-badge hidden" style="background:#2563eb;">0</span>
+      </button>
+      <button type="button" id="tabBtnPrompt" class="owner-tab-btn" style="font-size:11px; padding:8px 2px;" onclick="switchOwnerTab('prompt')">
+        <span>📚 SOP</span>
       </button>
     </div>
 
-    <div class="modal-body">
+    <div class="modal-body" style="padding:12px;">
+      <!-- TAB 0 (UTAMA): FORUM KOMUNIKASI RAHASIA BOS <-> NELA -->
+      <div id="ownerTabChatBos" class="owner-chat-shell">
+        <div id="ownerSecretChatMsgs" class="owner-chat-msgs"></div>
+        <div class="owner-quick-chips">
+          <button type="button" class="owner-qchip" onclick="sendOwnerQuickChat('Nela, apa saja PR lapangan & celah sistem yang perlu kita perbaiki sekarang?')">📋 Cek PR &amp; Celah</button>
+          <button type="button" class="owner-qchip" onclick="prefillOwnerChat('Nela, tambahkan SOP baru permanen: ')">➕ Tambah SOP Baru</button>
+          <button type="button" class="owner-qchip" onclick="sendOwnerQuickChat('Nela, tunggu sebentar ya untuk PR tadi, nanti saya cek dan kabari lagi.')">⏳ Tunggu Sebentar</button>
+        </div>
+        <div class="owner-chat-composer">
+          <textarea id="ownerChatInput" rows="2" placeholder="Ngobrol dengan Nela... (misal: tambah SOP baru, jawab PR #1, atau minta saran perbaikan)" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); sendOwnerSecretChat();}"></textarea>
+          <button type="button" id="btnSendOwnerChat" class="btn-primary" style="width:auto; padding:10px 14px; flex-shrink:0;" onclick="sendOwnerSecretChat()">Kirim ➤</button>
+        </div>
+      </div>
+
       <!-- TAB 1: PROMPT & UPDATE ATURAN + NTFY + SOP BELAJAR -->
-      <div id="ownerTabPrompt">
+      <div id="ownerTabPrompt" class="hidden">
         <label class="form-label">Update Aturan / Promo / Info Baru Untuk Nela</label>
         <p style="font-size:11.5px; color:#64748b; margin-bottom:8px; line-height:1.4;">
           Tulis pakai bahasa biasa saja (contoh: promo baru, perubahan tarif, jam buka, info libur). Aturan di sini <b>otomatis jadi prioritas utama Nela</b> ke semua HP customer &amp; driver!
@@ -1070,6 +1270,24 @@
           Begitu Anda menjawab pertanyaan di bawah ini, jawabannya <b>langsung muncul di layar chat penanya</b> sekaligus <b>otomatis jadi SOP baru Nela</b> untuk penanya berikutnya.
         </p>
         <div id="ownerPendingList"></div>
+      </div>
+
+      <!-- TAB 3: RIWAYAT PENANYA NELA (AUDIT AKURASI & FOLLOW-UP WA) -->
+      <div id="ownerTabLogs" class="hidden">
+        <p style="font-size:11px; color:#475569; margin-bottom:8px; line-height:1.4;">
+          Pantau siapa saja yang pernah bertanya ke Nela (dari <b>Umum/Publik, Customer, Driver, maupun Admin</b>), cek apakah jawaban Nela sudah akurat, lalu koreksi langsung via <b>WA</b> atau jadikan <b>SOP baru</b>.
+        </p>
+        <div style="display:flex; gap:6px; margin-bottom:9px;">
+          <input type="text" id="ownerLogSearchInp" class="form-input" style="padding:7px 10px; font-size:12px;" placeholder="🔍 Cari nama, No. WA, atau isi tanya..." oninput="renderOwnerChatLogsList()">
+          <select id="ownerLogFilterCtx" class="form-input" style="width:auto; padding:7px 8px; font-size:11px;" onchange="renderOwnerChatLogsList()">
+            <option value="ALL">Semua</option>
+            <option value="general">Umum</option>
+            <option value="customer">Customer</option>
+            <option value="driver">Driver</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div id="ownerChatLogsContainer"></div>
       </div>
     </div>
   </div>
@@ -1447,6 +1665,8 @@ function saveChatHistory() {
       text: m.text || '',
       time: m.time || '',
       escalated: !!m.escalated,
+      questionId: m.questionId || '',
+      waSaved: m.waSaved || '',
       isOwnerReply: !!m.isOwnerReply,
       mediaPreviewLabel: m.mediaPreviewLabel || ''
     }));
@@ -1491,15 +1711,37 @@ function buildBubbleHtml(m, idx) {
     ? '<div class="bubble-owner-tag">✨ Jawaban Resmi Tim NEXT LEVEL</div>'
     : '';
 
-  const escalateBtns = m.escalated
-    ? `<div class="escalate-actions">
-         <button type="button" class="btn-escalate-install" onclick="openInstallModal()">📲 Instal / Simpan ke Layar Depan HP</button>
-         <a class="btn-escalate-wa" href="https://wa.me/62881023696881" target="_blank" rel="noopener noreferrer">💬 Hubungi WhatsApp 0881-0236-96881</a>
-       </div>`
-    : '';
+  const qIdSafe = escapeHtml(m.questionId || '');
+  const lastUserQText = (() => {
+    for (let k = idx - 1; k >= 0; k--) {
+      if (chatHistory[k] && chatHistory[k].role === 'user' && chatHistory[k].text) return chatHistory[k].text;
+    }
+    return '';
+  })();
+  const waPrefillHref = `https://wa.me/62881023696881?text=${encodeURIComponent('Halo Tim NEXT LEVEL, saya butuh bantuan terkait: ' + lastUserQText.slice(0, 220))}`;
 
-  const retryBtn = (m.canRetry && idx === chatHistory.length - 1 && lastFailedPayload)
-    ? `<button type="button" class="btn-retry-chat" onclick="retryLastMessage()">🔄 Coba Kirim Ulang</button>`
+  let escalateBtns = '';
+  if (m.escalated) {
+    const waBox = m.waSaved
+      ? `<div class="esc-wa-form" style="font-size:11.5px; color:#065f46; font-weight:800;">✅ Nomor WA <b>${escapeHtml(m.waSaved)}</b> sudah diterima! Tim NEXT LEVEL akan segera menghubungi Kakak lewat WhatsApp 🙏</div>`
+      : (qIdSafe ? `<div class="esc-wa-form">
+           <div style="font-size:11px; font-weight:900; color:#065f46;">📱 Tinggalkan Nomor WhatsApp Kakak (biar tim kami langsung menghubungi):</div>
+           <div class="esc-wa-row">
+             <input type="tel" inputmode="numeric" id="escWaInp_${qIdSafe}" placeholder="Contoh: 081234567890">
+             <button type="button" id="escWaBtn_${qIdSafe}" onclick="kirimWaEskalasiKeTim('${qIdSafe}', ${idx})">Kirim WA</button>
+           </div>
+         </div>` : '');
+    escalateBtns = `${waBox}
+       <div class="escalate-actions">
+         <a class="btn-escalate-wa" href="${waPrefillHref}" target="_blank" rel="noopener noreferrer">💬 Chat Tim Kami Sekarang (0881-0236-96881)</a>
+       </div>`;
+  }
+
+  const retryBtn = (m.canRetry && idx === chatHistory.length - 1)
+    ? `<div class="escalate-actions" style="margin-top:8px;">
+         <a class="btn-escalate-wa" href="${waPrefillHref}" target="_blank" rel="noopener noreferrer">💬 Hubungi Tim Kami di WA (0881-0236-96881)</a>
+         ${lastFailedPayload ? `<button type="button" class="btn-retry-chat" style="margin-top:0;" onclick="retryLastMessage()">🔄 Coba Kirim Ulang</button>` : ''}
+       </div>`
     : '';
 
   const checkHtml = isUser ? '<span class="check-blue">✓✓</span>' : '';
@@ -1715,6 +1957,7 @@ async function requestNelaReply(payloadMessages) {
         stream: true,
         sessionId,
         appContext: NELA_APP_CONTEXT,
+        userIdentity: getActiveNelaUserIdentity(),
         messages: payloadMessages
       })
     });
@@ -1767,6 +2010,7 @@ async function requestNelaReply(payloadMessages) {
               gotAnyContent = true;
               liveMsgObj.text = evt.reply;
               if (evt.escalated) liveMsgObj.escalated = true;
+              if (evt.questionId) liveMsgObj.questionId = evt.questionId;
             }
             if (evt.error && !gotAnyContent) {
               liveMsgObj.text = evt.error;
@@ -1780,7 +2024,7 @@ async function requestNelaReply(payloadMessages) {
       delete liveMsgObj._live;
 
       if (!liveMsgObj.text.trim()) {
-        liveMsgObj.text = 'Maaf Kak, server Nela sedang agak padat 🙏 Coba ketuk Kirim Ulang ya Kak 😊';
+        liveMsgObj.text = 'Mohon maaf Kak 🙏 untuk sesi sekarang sistem Nela sedang ada perbaikan sementara. Agar Kakak tidak bingung, silakan langsung bertanya kepada tim kami lewat WhatsApp di *0881-0236-96881* ya Kak 😊';
         liveMsgObj.canRetry = true;
         lastFailedPayload = payloadMessages;
       } else if (!liveMsgObj.canRetry) {
@@ -1801,7 +2045,7 @@ async function requestNelaReply(payloadMessages) {
       lastFailedPayload = payloadMessages;
       chatHistory.push({
         role: 'model',
-        text: data.error || 'Maaf Kak, sinyal lagi agak padat 🙏 Coba ketuk Kirim Ulang sebentar lagi ya 😊',
+        text: data.error || 'Mohon maaf Kak 🙏 untuk sesi sekarang sistem Nela sedang ada perbaikan sementara. Agar Kakak tidak bingung, silakan langsung bertanya kepada tim kami lewat WhatsApp di *0881-0236-96881* ya Kak 😊',
         time: getJam(),
         canRetry: true
       });
@@ -1811,7 +2055,8 @@ async function requestNelaReply(payloadMessages) {
         role: 'model',
         text: data.reply,
         time: getJam(),
-        escalated: !!data.escalated
+        escalated: !!data.escalated,
+        questionId: data.questionId || ''
       });
     }
     saveChatHistory();
@@ -1829,8 +2074,8 @@ async function requestNelaReply(payloadMessages) {
     if (!liveMsgObj) {
       lastFailedPayload = payloadMessages;
       const errMsg = err && err.name === 'AbortError'
-        ? 'Maaf Kak, sinyal lagi melambat sehingga koneksi terputus 🙏 Coba ketuk tombol Kirim Ulang di bawah ya Kak 😊'
-        : 'Maaf Kak, koneksi internet sepertinya sedang terganggu 🙏 Coba periksa sinyal lalu ketuk Kirim Ulang ya Kak 😊';
+        ? 'Mohon maaf Kak 🙏 untuk sesi sekarang sistem Nela sedang ada perbaikan sementara. Agar Kakak tidak bingung, silakan langsung bertanya kepada tim kami lewat WhatsApp di *0881-0236-96881* ya Kak 😊'
+        : 'Mohon maaf Kak 🙏 untuk sesi sekarang sistem Nela sedang ada perbaikan sementara. Agar Kakak tidak bingung, silakan langsung bertanya kepada tim kami lewat WhatsApp di *0881-0236-96881* ya Kak 😊';
       chatHistory.push({
         role: 'model',
         text: errMsg,
@@ -2254,6 +2499,574 @@ async function deleteLearnedSop(sopId) {
     alert('❌ Gagal menghapus SOP.');
   }
 }
+
+/* ==================== REVISI V21: SIMPAN WA ESKALASI, FORUM RAHASIA BOS <-> NELA & PR OWNER ==================== */
+async function kirimWaEskalasiKeTim(qId, msgIdx) {
+  const inp = document.getElementById('escWaInp_' + qId);
+  const btn = document.getElementById('escWaBtn_' + qId);
+  const rawWa = (inp ? inp.value : '').trim();
+  const digits = rawWa.replace(/\D/g, '');
+  if (digits.length < 9) {
+    alert('⚠️ Mohon masukkan nomor WhatsApp yang valid (minimal 9 angka, contoh: 081234567890).');
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.innerText = '⏳...'; }
+  try {
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'save_escalation_wa', questionId: qId, waPhone: rawWa })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) throw new Error(data.error || 'Gagal menyimpan');
+    if (chatHistory[msgIdx]) {
+      chatHistory[msgIdx].waSaved = rawWa;
+      saveChatHistory();
+      renderAllMessages();
+    }
+    showToast('✅ Nomor WA tersimpan! Tim kami segera menghubungi Kakak via WA.');
+  } catch (e) {
+    alert('❌ Gagal menyimpan nomor WA. Kakak juga bisa langsung klik tombol Chat Tim Kami (0881-0236-96881) di bawahnya.');
+    if (btn) { btn.disabled = false; btn.innerText = 'Kirim WA'; }
+  }
+}
+
+let ownerSecretHistory = [];
+let isOwnerChatSending = false;
+
+switchOwnerTab = function(tab) {
+  document.getElementById('tabBtnChatBos')?.classList.toggle('active', tab === 'chatbos');
+  document.getElementById('tabBtnPending')?.classList.toggle('active', tab === 'pending');
+  document.getElementById('tabBtnPrompt')?.classList.toggle('active', tab === 'prompt');
+  document.getElementById('ownerTabChatBos')?.classList.toggle('hidden', tab !== 'chatbos');
+  document.getElementById('ownerTabPending')?.classList.toggle('hidden', tab !== 'pending');
+  document.getElementById('ownerTabPrompt')?.classList.toggle('hidden', tab !== 'prompt');
+  if (tab === 'chatbos') scrollOwnerChatBottom();
+};
+
+function scrollOwnerChatBottom() {
+  const el = document.getElementById('ownerSecretChatMsgs');
+  if (el) requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
+}
+
+function renderOwnerSecretChat() {
+  const box = document.getElementById('ownerSecretChatMsgs');
+  if (!box) return;
+  box.innerHTML = ownerSecretHistory.map((m) => {
+    const isBos = m.role === 'user';
+    const actHtml = (Array.isArray(m.executedActions) && m.executedActions.length > 0)
+      ? m.executedActions.map((a) => {
+          const waBtn = a.waPhone
+            ? `<div style="margin-top:5px;"><a href="https://wa.me/${escapeHtml(a.waPhone)}?text=${encodeURIComponent('Halo Kak 🙏 menindaklanjuti pertanyaan Kakak di Asisten Nela NEXT LEVEL tentang "' + (a.question || '') + '": ' + (a.answer || ''))}" target="_blank" style="display:inline-block; background:#16a34a; color:#fff; text-decoration:none; padding:5px 9px; border-radius:7px; font-size:10.5px; font-weight:900;">💬 Kirim Jawaban ke WA Penanya (${escapeHtml(a.waPhone)})</a></div>`
+            : '';
+          return `<div class="oc-action-pill">✅ ${escapeHtml(a.label || 'Tersimpan permanen')}${waBtn}</div>`;
+        }).join('')
+      : '';
+    return `<div class="oc-bub ${isBos ? 'bos' : 'nela'}">
+      <div style="font-size:10px; font-weight:900; color:${isBos ? '#166534' : '#0f766e'}; margin-bottom:2px;">${isBos ? '👑 Bos (Owner)' : '🤖 Nela (Koordinator Lapangan)'}</div>
+      <div>${formatChatHtml(m.text || '')}</div>
+      ${actHtml}
+      <div style="font-size:9.5px; color:#64748b; text-align:right; margin-top:3px;">${escapeHtml(m.time || '')}</div>
+    </div>`;
+  }).join('');
+  scrollOwnerChatBottom();
+}
+
+function initOwnerSecretGreeting(data) {
+  const allQ = Array.isArray(data.pendingQuestions) ? data.pendingQuestions : [];
+  const waitingQ = allQ.filter((q) => q && q.status !== 'answered');
+  const sopCnt = Array.isArray(data.learnedSops) ? data.learnedSops.length : 0;
+
+  let greet = '';
+  if (waitingQ.length > 0) {
+    const topLines = waitingQ.slice(0, 4).map((q, idx) => {
+      const appTag = q.appContext ? `[${String(q.appContext).toUpperCase()}] ` : '';
+      const waInfo = q.userWaPhone ? ` (📱 WA: ${q.userWaPhone})` : '';
+      return `${idx + 1}. ${appTag}"${q.question}"${waInfo}`;
+    }).join('\n');
+    greet =
+      `Halo Bos! 👋 Selamat datang di Forum Rahasia Nela.\n\n` +
+      `Saat ini ada *${waitingQ.length} PR / celah lapangan* yang belum terpecahkan Nela:\n${topLines}\n\n` +
+      `Bos mau langsung jawab PR di atas, minta saran perbaikan sistem, atau mau menambahkan SOP baru secara permanen? Langsung ngobrol aja sama Nela di sini ya Bos 😊`;
+  } else {
+    greet =
+      `Halo Bos! 👋 Selamat datang di Forum Rahasia Nela.\n\n` +
+      `Laporan lapangan sementara aman terkendali — tidak ada PR yang menggantung saat ini (total *${sopCnt} SOP permanen* aktif di ingatan Nela).\n\n` +
+      `Apakah ada SOP baru, promo, aturan operasional, atau arahan baru yang mau ditambahkan ke Nela hari ini Bos? 😊`;
+  }
+
+  if (ownerSecretHistory.length === 0) {
+    ownerSecretHistory = [{ role: 'model', text: greet, time: getJam(), executedActions: [] }];
+  }
+  renderOwnerSecretChat();
+}
+
+function prefillOwnerChat(prefix) {
+  const inp = document.getElementById('ownerChatInput');
+  if (!inp) return;
+  inp.value = prefix;
+  inp.focus();
+}
+
+function sendOwnerQuickChat(text) {
+  const inp = document.getElementById('ownerChatInput');
+  if (inp) inp.value = text;
+  sendOwnerSecretChat();
+}
+
+async function sendOwnerSecretChat() {
+  if (isOwnerChatSending || !ownerSessionPass) return;
+  const inp = document.getElementById('ownerChatInput');
+  const btn = document.getElementById('btnSendOwnerChat');
+  const txt = (inp ? inp.value : '').trim();
+  if (!txt) return;
+
+  ownerSecretHistory.push({ role: 'user', text: txt, time: getJam() });
+  inp.value = '';
+  renderOwnerSecretChat();
+
+  isOwnerChatSending = true;
+  if (btn) { btn.disabled = true; btn.innerText = '⏳...'; }
+
+  try {
+    const payloadMsgs = ownerSecretHistory.slice(-10).map((m) => ({ role: m.role, text: m.text }));
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'owner_chat', password: ownerSessionPass, messages: payloadMsgs })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) throw new Error(data.error || 'Gagal menghubungi Nela');
+
+    ownerSecretHistory.push({
+      role: 'model',
+      text: data.reply || 'Siap Bos!',
+      time: getJam(),
+      executedActions: Array.isArray(data.executedActions) ? data.executedActions : []
+    });
+    renderOwnerSecretChat();
+
+    if (Array.isArray(data.executedActions) && data.executedActions.length > 0) {
+      showToast('✅ Perubahan permanen disimpan Nela!');
+      refreshOwnerData(true);
+    }
+  } catch (e) {
+    ownerSecretHistory.push({
+      role: 'model',
+      text: 'Mohon maaf Bos 🙏 koneksi ke server sedang ada perbaikan sementara. Coba kirim ulang sebentar lagi ya.',
+      time: getJam()
+    });
+    renderOwnerSecretChat();
+  } finally {
+    isOwnerChatSending = false;
+    if (btn) { btn.disabled = false; btn.innerText = 'Kirim ➤'; }
+  }
+}
+
+// Upgrade renderOwnerDashboard to initialize Secret Chat & show PR suggestions + WA reply buttons
+const _v21OrigRenderOwnerDash = renderOwnerDashboard;
+renderOwnerDashboard = function(data) {
+  _v21OrigRenderOwnerDash(data);
+  initOwnerSecretGreeting(data);
+
+  const allQ = Array.isArray(data.pendingQuestions) ? data.pendingQuestions : [];
+  const waitingQ = allQ.filter((q) => q && q.status !== 'answered');
+  const answeredQ = allQ.filter((q) => q && q.status === 'answered').slice(0, 12);
+  const pendEl = document.getElementById('ownerPendingList');
+  if (!pendEl) return;
+
+  let html = '';
+  if (waitingQ.length === 0) {
+    html += '<div style="font-size:12.5px; color:#15803d; background:#f0fdf4; border:1px solid #86efac; border-radius:12px; padding:14px; text-align:center; margin-bottom:14px; font-weight:700;">✅ Tidak ada PR / celah lapangan yang menunggu saat ini.</div>';
+  } else {
+    html += waitingQ.map((q) => {
+      const safeId = escapeHtml(q.id);
+      const appLbl = q.appContext ? String(q.appContext).toUpperCase() : 'UMUM';
+      const waDigits = String(q.userWaPhone || '').replace(/\D/g, '');
+      const waBlock = waDigits
+        ? `<div style="background:#dcfce7; border:1px solid #4ade80; border-radius:8px; padding:7px 9px; margin-bottom:8px; font-size:11.5px; display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+             <span>📱 <b>WA Penanya:</b> <code>${escapeHtml(waDigits)}</code></span>
+             <a href="https://wa.me/${escapeHtml(waDigits)}?text=${encodeURIComponent('Halo Kak 🙏 saya dari Tim NEXT LEVEL ingin menjawab pertanyaan Kakak di Asisten Nela: "' + (q.question || '') + '"')}" target="_blank" style="background:#16a34a; color:#fff; text-decoration:none; padding:4px 9px; border-radius:7px; font-size:11px; font-weight:900;">💬 Balas via WA</a>
+           </div>`
+        : `<div style="font-size:10.5px; color:#64748b; margin-bottom:7px;">📱 Penanya belum meninggalkan nomor WA (jawaban di sini tetap otomatis muncul di layar chat penanya).</div>`;
+      const suggBlock = q.improvementSuggestion
+        ? `<div style="background:#eff6ff; border:1px solid #93c5fd; border-radius:8px; padding:7px 9px; margin-bottom:8px; font-size:11px; color:#1e3a8a; line-height:1.4;">💡 <b>Saran Perbaikan Nela:</b> ${escapeHtml(q.improvementSuggestion)}</div>`
+        : '';
+
+      return `
+        <div class="pending-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; gap:4px; flex-wrap:wrap;">
+            <span style="background:#dc2626; color:#ffffff; font-size:10px; font-weight:900; padding:2px 7px; border-radius:999px;">📌 PR OWNER • ${escapeHtml(appLbl)}</span>
+            <span style="font-size:10.5px; color:#78350f;">${q.createdAt ? new Date(q.createdAt).toLocaleString('id-ID') : ''}</span>
+          </div>
+          <div style="font-size:13px; font-weight:800; color:#111827; margin-bottom:7px; line-height:1.4;">"${escapeHtml(q.question)}"</div>
+          ${suggBlock}
+          ${waBlock}
+          <textarea id="ans_${safeId}" class="form-textarea" rows="3" placeholder="Ketik jawaban resmi untuk penanya & jadi SOP permanen Nela..." style="background:#ffffff; margin-bottom:8px;"></textarea>
+          <label style="display:flex; align-items:center; gap:6px; font-size:11.5px; font-weight:700; color:#334155; margin-bottom:8px; cursor:pointer;">
+            <input type="checkbox" id="sopChk_${safeId}" checked> Simpan otomatis sebagai SOP permanen Nela
+          </label>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-primary" style="flex:1; padding:9px;" onclick="submitOwnerAnswer('${safeId}')">📤 Selesaikan PR &amp; Jadikan SOP</button>
+            <button type="button" class="btn-danger-sm" onclick="deletePendingQuestion('${safeId}')">🗑️</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  if (answeredQ.length > 0) {
+    html += '<div style="font-size:11.5px; font-weight:900; color:#475569; margin:14px 0 8px 0;">✅ RIWAYAT PR SELESAI:</div>';
+    html += answeredQ.map((q) => {
+      const waDigits = String(q.userWaPhone || '').replace(/\D/g, '');
+      return `
+        <div class="pending-card is-answered">
+          <div style="font-size:12px; font-weight:800; color:#0f172a; margin-bottom:3px;">❓ ${escapeHtml(q.question)}</div>
+          <div style="font-size:12px; color:#166534; line-height:1.4; margin-bottom:6px;">💬 ${escapeHtml(q.answer)}</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <span style="font-size:10px; color:#64748b;">Selesai: ${q.answeredAt ? new Date(q.answeredAt).toLocaleString('id-ID') : ''}</span>
+            <div style="display:flex; gap:5px;">
+              ${waDigits ? `<a href="https://wa.me/${escapeHtml(waDigits)}?text=${encodeURIComponent('Halo Kak 🙏 menindaklanjuti pertanyaan Kakak di Nela NEXT LEVEL: ' + (q.answer || ''))}" target="_blank" style="background:#16a34a; color:#fff; text-decoration:none; padding:4px 8px; border-radius:6px; font-size:10px; font-weight:800;">💬 WA Penanya</a>` : ''}
+              <button type="button" class="btn-danger-sm" onclick="deletePendingQuestion('${escapeHtml(q.id)}')">Hapus</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+  pendEl.innerHTML = html;
+};
+
+// Allow quiet refresh when owner chat updates data
+const _v21OrigRefreshOwner = refreshOwnerData;
+refreshOwnerData = async function(silent = false) {
+  if (!ownerSessionPass) return;
+  try {
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'owner_load', password: ownerSessionPass })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      ownerSessionPass = '';
+      sessionStorage.removeItem('nela_owner_pass');
+      closeModal('modalOwnerPanel');
+      openOwnerAccess();
+      return;
+    }
+    renderOwnerDashboard(data);
+    if (!silent) showToast('✅ Data Panel Owner diperbarui');
+  } catch (e) {
+    if (!silent) showToast('❌ Gagal memuat data Owner');
+  }
+};
+
+// Auto-open Owner login/panel if opened with ?openOwner=1 from Admin App
+if (urlParamsNela.get('openOwner') === '1') {
+  setTimeout(() => openOwnerAccess(), 300);
+}
+
+/* ==================== REVISI V21.2: IDENTITAS PENANYA, SAPAAN PERSONAL, KARTU PERKENALAN UMUM & RIWAYAT PENANYA ==================== */
+const STORAGE_USER_ID_KEY = 'nela_user_identity_v1_' + NELA_APP_CONTEXT;
+const STORAGE_INTRO_SKIP_KEY = 'nela_intro_skipped_v1';
+
+let nelaUserIdentity = { name: '', nrp: '', waPhone: '', role: NELA_APP_CONTEXT };
+let ownerChatLogsList = [];
+let openLogSessionsSet = new Set();
+
+function initNelaUserIdentity() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_USER_ID_KEY) || '{}') || {};
+    nelaUserIdentity = {
+      name: String(saved.name || '').trim(),
+      nrp: String(saved.nrp || '').trim(),
+      waPhone: String(saved.waPhone || '').trim(),
+      role: NELA_APP_CONTEXT
+    };
+  } catch (e) {}
+
+  const uNameParam = (urlParamsNela.get('uName') || '').trim();
+  const uNrpParam = (urlParamsNela.get('uNrp') || '').trim();
+  const uWaParam = (urlParamsNela.get('uWa') || '').trim();
+
+  if (uNameParam) nelaUserIdentity.name = uNameParam;
+  if (uNrpParam) nelaUserIdentity.nrp = uNrpParam;
+  if (uWaParam) nelaUserIdentity.waPhone = uWaParam;
+
+  try {
+    localStorage.setItem(STORAGE_USER_ID_KEY, JSON.stringify(nelaUserIdentity));
+  } catch (e) {}
+}
+
+function getActiveNelaUserIdentity() {
+  return {
+    name: nelaUserIdentity.name || '',
+    nrp: nelaUserIdentity.nrp || '',
+    waPhone: nelaUserIdentity.waPhone || '',
+    role: NELA_APP_CONTEXT
+  };
+}
+
+function shouldShowPublicIntroCard() {
+  if (NELA_APP_CONTEXT === 'admin') return false;
+  if (NELA_APP_CONTEXT === 'driver' && nelaUserIdentity.name) return false;
+  if (NELA_APP_CONTEXT === 'customer' && nelaUserIdentity.name && nelaUserIdentity.waPhone) return false;
+  if (nelaUserIdentity.name && nelaUserIdentity.waPhone) return false;
+  if (sessionStorage.getItem(STORAGE_INTRO_SKIP_KEY) === '1') return false;
+  return true;
+}
+
+// Personalized welcome message (Driver: Halo Kang X, Customer: Halo Kak X, General: ramah + tanya kebutuhan)
+getWelcomeMessage = function() {
+  const nm = (nelaUserIdentity && nelaUserIdentity.name) ? nelaUserIdentity.name.trim() : '';
+  if (NELA_APP_CONTEXT === 'customer') {
+    const sapa = nm ? `Halo Kak *${nm}*!` : 'Halo Kak!';
+    return {
+      role: 'model',
+      text: `${sapa} Saya *Nela*, asisten bantuan NEXT LEVEL 😊🙏\n\nAda yang bisa Nela bantu? Bingung cara pesan, simpan alamat, pilih driver, atau mau hitung estimasi ongkir & fee produk jastip? Langsung tanya di sini aja ya—boleh kirim screenshot layar yang bikin bingung juga kok 😊`,
+      time: getJam()
+    };
+  }
+  if (NELA_APP_CONTEXT === 'driver') {
+    const sapa = nm ? `Halo Kang *${nm}*!` : 'Halo Rekan Driver!';
+    return {
+      role: 'model',
+      text: `${sapa} Ada yang bisa Nela bantu hari ini? 😊🙏\n\nKalau ada kendala pendaftaran/KYC, foto profil resmi, edit rekening/motor, atur standby manual, terima order/antrean, buat bill, atau sistem setoran, langsung chat atau kirim screenshot layarnya ke Nela ya!`,
+      time: getJam()
+    };
+  }
+  if (NELA_APP_CONTEXT === 'admin') {
+    return {
+      role: 'model',
+      text: 'Halo Admin / Bos! Saya *Nela*, koordinator lapangan NEXT LEVEL 😊🙏\n\nButuh panduan Kas/Kantong Admin, 3 Dompet K/A/F, Terima Setoran, Void Bill, Cek KYC, Pinjaman Driver, atau kendala operasional? Langsung tanya atau kirim screenshot-nya ya!',
+      time: getJam()
+    };
+  }
+  const sapaUmum = nm ? `Halo Kak *${nm}*!` : 'Halo Kak!';
+  return {
+    role: 'model',
+    text: `${sapaUmum} Ada yang bisa dibantu dengan *Nela* seputar jasa *NEXT LEVEL*? 😊🙏\n\nApakah Kakak mau *daftar menjadi mitra driver* (100% gratis), *ingin memesan layanan* (Jastip, Ojek, Ambil/Antar, Orderan Khusus), atau mau *cari informasi dulu* soal ongkir, fee produk, biaya tunggu & sistem setoran? Langsung tanya apa saja di sini ya Kak!`,
+    time: getJam()
+  };
+};
+
+// Override renderAllMessages to append friendly intro card when needed
+const _v21_2OrigRenderAllMsgs = renderAllMessages;
+renderAllMessages = function() {
+  _v21_2OrigRenderAllMsgs();
+  const body = document.getElementById('chatBody');
+  if (!body || !shouldShowPublicIntroCard()) return;
+  const oldCard = document.getElementById('publicIntroCardEl');
+  if (oldCard) oldCard.remove();
+
+  const card = document.createElement('div');
+  card.id = 'publicIntroCardEl';
+  card.className = 'public-intro-card';
+  card.innerHTML = `
+    <div style="font-size:12px; font-weight:900; color:#065f46; margin-bottom:4px;">👋 Kenalan sebentar yuk Kak!</div>
+    <div style="font-size:11px; color:#334155; line-height:1.42; margin-bottom:7px;">
+      Boleh tahu dengan siapa Nela berbicara dan <b>Nomor WhatsApp aktifnya</b> ya? Buat jaga-jaga kalau nanti ada jawaban dari Nela yang keliru atau kurang lengkap, bisa langsung diperbaiki oleh tim kami yang lebih ahli lewat WhatsApp 😊
+    </div>
+    <div style="display:flex; flex-direction:column; gap:5px;">
+      <input type="text" id="introNameInput" value="${escapeHtml(nelaUserIdentity.name || '')}" placeholder="Nama Kakak (contoh: Siska / Budi)">
+      <input type="tel" inputmode="numeric" id="introWaInput" value="${escapeHtml(nelaUserIdentity.waPhone || '')}" placeholder="No. WhatsApp Aktif (contoh: 081234567890)">
+    </div>
+    <div style="display:flex; gap:6px; margin-top:8px;">
+      <button type="button" id="btnSavePublicIntro" class="btn-primary" style="flex:1; padding:8px 10px; font-size:11.5px;" onclick="simpanPerkenalanPenanya()">✅ Simpan &amp; Lanjut Ngobrol</button>
+      <button type="button" class="btn-secondary" style="padding:8px 10px; font-size:11px;" onclick="lewatiPerkenalanPenanya()">Nanti saja</button>
+    </div>
+  `;
+  body.appendChild(card);
+  scrollChatToBottom();
+};
+
+async function simpanPerkenalanPenanya() {
+  const nm = (document.getElementById('introNameInput')?.value || '').trim();
+  const wa = (document.getElementById('introWaInput')?.value || '').trim();
+  const digits = wa.replace(/\D/g, '');
+  if (!nm) { alert('⚠️ Boleh isi nama panggilan Kakak dulu ya 😊'); return; }
+  if (digits.length < 9) { alert('⚠️ Mohon masukkan nomor WhatsApp aktif yang valid (minimal 9 angka).'); return; }
+
+  const btn = document.getElementById('btnSavePublicIntro');
+  if (btn) { btn.disabled = true; btn.innerText = '⏳ Menyimpan...'; }
+
+  nelaUserIdentity.name = nm;
+  nelaUserIdentity.waPhone = wa;
+  try { localStorage.setItem(STORAGE_USER_ID_KEY, JSON.stringify(nelaUserIdentity)); } catch (e) {}
+
+  try {
+    await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'save_user_identity',
+        sessionId,
+        appContext: NELA_APP_CONTEXT,
+        name: nm,
+        waPhone: wa,
+        nrp: nelaUserIdentity.nrp || ''
+      })
+    });
+  } catch (e) {}
+
+  chatHistory.push({
+    role: 'model',
+    text: `Salam kenal Kak *${nm}*! 😊 Nomor WA Kakak sudah Nela catat aman. Silakan langsung tanyakan apa saja seputar NEXT LEVEL ya Kak 🙏`,
+    time: getJam()
+  });
+  saveChatHistory();
+  renderAllMessages();
+  showToast(`✅ Salam kenal Kak ${nm}!`);
+}
+
+function lewatiPerkenalanPenanya() {
+  sessionStorage.setItem(STORAGE_INTRO_SKIP_KEY, '1');
+  document.getElementById('publicIntroCardEl')?.remove();
+}
+
+// Refresh welcome greeting if user opened from Customer/Driver with a freshly known name and history only has 1 welcome message
+const _v21_2OrigLoadHistory = loadChatHistory;
+loadChatHistory = function() {
+  initNelaUserIdentity();
+  _v21_2OrigLoadHistory();
+  if (chatHistory.length === 1 && chatHistory[0] && chatHistory[0].role === 'model') {
+    chatHistory[0] = getWelcomeMessage();
+    saveChatHistory();
+    renderAllMessages();
+  }
+};
+
+// Upgrade switchOwnerTab for 4 tabs (chatbos, pending, logs, prompt)
+switchOwnerTab = function(tab) {
+  document.getElementById('tabBtnChatBos')?.classList.toggle('active', tab === 'chatbos');
+  document.getElementById('tabBtnPending')?.classList.toggle('active', tab === 'pending');
+  document.getElementById('tabBtnLogs')?.classList.toggle('active', tab === 'logs');
+  document.getElementById('tabBtnPrompt')?.classList.toggle('active', tab === 'prompt');
+  document.getElementById('ownerTabChatBos')?.classList.toggle('hidden', tab !== 'chatbos');
+  document.getElementById('ownerTabPending')?.classList.toggle('hidden', tab !== 'pending');
+  document.getElementById('ownerTabLogs')?.classList.toggle('hidden', tab !== 'logs');
+  document.getElementById('ownerTabPrompt')?.classList.toggle('hidden', tab !== 'prompt');
+  if (tab === 'chatbos') scrollOwnerChatBottom();
+  if (tab === 'logs') renderOwnerChatLogsList();
+};
+
+function toggleLogTranscript(sid) {
+  if (openLogSessionsSet.has(sid)) openLogSessionsSet.delete(sid);
+  else openLogSessionsSet.add(sid);
+  renderOwnerChatLogsList();
+}
+
+function koreksiJawabanJadiSopDariLog(encodedQuestion) {
+  let qText = '';
+  try { qText = decodeURIComponent(encodedQuestion || ''); } catch (e) { qText = encodedQuestion || ''; }
+  switchOwnerTab('chatbos');
+  prefillOwnerChat(`Nela, koreksi SOP permanen ya: kalau ada yang tanya "${qText.slice(0, 120)}", jawaban benarnya adalah: `);
+  showToast('✏️ Tinggal lanjutkan jawaban benarnya di Chat Bos!');
+}
+
+async function hapusRiwayatPenanyaOwner(sid) {
+  if (!confirm('Hapus riwayat percakapan penanya ini dari daftar?')) return;
+  try {
+    await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'owner_delete_chat_log', password: ownerSessionPass, sessionId: sid })
+    });
+    openLogSessionsSet.delete(sid);
+    refreshOwnerData(true);
+    showToast('🗑️ Riwayat penanya dihapus');
+  } catch (e) {
+    alert('❌ Gagal menghapus riwayat.');
+  }
+}
+
+function renderOwnerChatLogsList() {
+  const box = document.getElementById('ownerChatLogsContainer');
+  const badge = document.getElementById('logsCountBadge');
+  if (badge) {
+    badge.innerText = ownerChatLogsList.length;
+    badge.classList.toggle('hidden', ownerChatLogsList.length === 0);
+  }
+  if (!box) return;
+
+  const q = (document.getElementById('ownerLogSearchInp')?.value || '').trim().toLowerCase();
+  const fCtx = document.getElementById('ownerLogFilterCtx')?.value || 'ALL';
+
+  const filtered = (ownerChatLogsList || []).filter((item) => {
+    const ctx = String(item.appContext || 'general').toLowerCase();
+    if (fCtx !== 'ALL' && ctx !== fCtx) return false;
+    if (q) {
+      const hay = `${item.userName || ''} ${item.userWaPhone || ''} ${item.userNrp || ''} ${item.lastQuestion || ''} ${item.lastReply || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    box.innerHTML = '<div style="font-size:12px; color:#64748b; text-align:center; padding:16px; border:1px dashed #cbd5e1; border-radius:12px;">Belum ada riwayat penanya pada filter ini.</div>';
+    return;
+  }
+
+  box.innerHTML = filtered.map((item) => {
+    const sid = escapeHtml(item.sessionId || '');
+    const ctx = String(item.appContext || 'general').toLowerCase();
+    const ctxLabel = ctx === 'driver' ? '🛵 DRIVER' : (ctx === 'customer' ? '👤 CUSTOMER' : (ctx === 'admin' ? '🛡️ ADMIN' : '🌐 UMUM'));
+    const waDigits = String(item.userWaPhone || '').replace(/\D/g, '');
+    const waHref = waDigits
+      ? `https://wa.me/${waDigits}?text=${encodeURIComponent('Halo Kak ' + (item.userName || '') + ' 🙏 saya dari Tim NEXT LEVEL ingin menindaklanjuti / meluruskan pertanyaan Kakak sebelumnya di Asisten Nela tentang: "' + String(item.lastQuestion || '').slice(0, 140) + '"')}`
+      : '';
+    const isOpen = openLogSessionsSet.has(item.sessionId);
+    const msgs = Array.isArray(item.messages) ? item.messages : [];
+    const dtStr = item.updatedAt ? new Date(item.updatedAt).toLocaleString('id-ID') : '-';
+
+    let transcriptHtml = '';
+    if (isOpen) {
+      transcriptHtml = `<div class="log-transcript-box">` + (msgs.length === 0
+        ? '<div style="font-size:11px; color:#64748b;">Belum ada pesan chat (baru mengisi perkenalan).</div>'
+        : msgs.map((m, mi) => {
+            const isU = m.role === 'user';
+            const prevUserQ = !isU && msgs[mi - 1] && msgs[mi - 1].role === 'user' ? msgs[mi - 1].text : (item.lastQuestion || '');
+            const encQ = encodeURIComponent(String(prevUserQ || '').slice(0, 160));
+            return `<div class="log-msg-row ${isU ? 'u' : 'm'}">
+              <div style="font-size:9.5px; font-weight:900; color:${isU ? '#15803d' : '#1d4ed8'}; margin-bottom:2px;">${isU ? `👤 ${escapeHtml(item.userName || 'Penanya')}` : '🤖 Nela'}</div>
+              <div>${formatChatHtml(m.text || '')}</div>
+              ${!isU ? `<div style="margin-top:5px; text-align:right;"><button type="button" onclick="koreksiJawabanJadiSopDariLog('${encQ}')" style="background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd; border-radius:6px; padding:3px 7px; font-size:9.8px; font-weight:800; cursor:pointer;">✏️ Koreksi / Jadikan SOP</button></div>` : ''}
+            </div>`;
+          }).join('')) + `</div>`;
+    }
+
+    return `
+      <div class="log-user-card from-${escapeHtml(ctx)}">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:4px;">
+          <div style="font-size:12.5px; font-weight:900; color:#0f172a;">
+            👤 ${escapeHtml(item.userName || 'Penanya Tanpa Nama')}
+            ${item.userNrp ? `<span style="font-size:10px; color:#64748b; font-weight:700;">(${escapeHtml(item.userNrp)})</span>` : ''}
+          </div>
+          <span style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; font-size:9.5px; font-weight:900; padding:2px 7px; border-radius:999px;">${ctxLabel}</span>
+        </div>
+        <div style="font-size:10.5px; color:#475569; margin-bottom:5px;">
+          📱 WA: <b>${waDigits ? `<code>${escapeHtml(waDigits)}</code>` : 'Belum diisi'}</b> • 💬 ${msgs.length} pesan • ⏰ ${escapeHtml(dtStr)}
+        </div>
+        ${item.lastQuestion ? `<div style="font-size:11.5px; color:#1e293b; background:#f8fafc; border-radius:8px; padding:6px 8px; margin-bottom:7px;"><b>Tanya terakhir:</b> "${escapeHtml(item.lastQuestion)}"</div>` : ''}
+        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+          <button type="button" class="btn-secondary" style="flex:1; padding:6px 8px; font-size:11px;" onclick="toggleLogTranscript('${sid}')">${isOpen ? '▲ Tutup Chat' : '👀 Lihat Isi Chat'}</button>
+          ${waHref ? `<a href="${waHref}" target="_blank" style="flex:1; background:#16a34a; color:#fff; text-decoration:none; border-radius:10px; padding:6px 8px; font-size:11px; font-weight:800; text-align:center;">💬 Follow-up WA</a>` : ''}
+          <button type="button" class="btn-danger-sm" onclick="hapusRiwayatPenanyaOwner('${sid}')">🗑️</button>
+        </div>
+        ${transcriptHtml}
+      </div>
+    `;
+  }).join('');
+}
+
+// Hook renderOwnerDashboard to populate ownerChatLogsList too
+const _v21_2OrigRenderOwnerDash = renderOwnerDashboard;
+renderOwnerDashboard = function(data) {
+  ownerChatLogsList = Array.isArray(data.chatLogs) ? data.chatLogs : [];
+  _v21_2OrigRenderOwnerDash(data);
+  renderOwnerChatLogsList();
+};
 
 /* ==================== BOOTSTRAP ==================== */
 try {
