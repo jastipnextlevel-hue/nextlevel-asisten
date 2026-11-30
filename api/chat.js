@@ -25,7 +25,7 @@ function summarizeLiveDrivers(standbyMap, driversMap = null) {
     if (!name) return;
 
     const lastTs = parseInt(sb.lastActiveAt || sb.updatedAt || dr.updatedAt || 0, 10);
-    const isOnline = (sb.isOnline === true) && !(lastTs > 0 && (now - lastTs) > GHOST_DRIVER_TIMEOUT_MS);
+    const isOnline = (sb.isOnline === true) || (sb.isOnline === undefined && dr.isOnline === true);
     const isBusy = isOnline && (sb.availabilityStatus === 'busy');
     const statusKey = !isOnline ? 'off' : (isBusy ? 'busy' : 'free');
 
@@ -797,38 +797,124 @@ async function saveChatSessionLog(sessionId, appContext, userIdentity, userQuest
   } catch (e) {}
 }
 
-async function callGeminiNonStreamJson(apiKey, systemInstruction, contents) {
+/* ==================== V23: GEMINI API QUOTA EARLY-WARNING MONITOR ==================== */
+async function trackGeminiQuotaAndAlert({ model = '', is429 = false, errorMsg = '' }) {
+  try {
+    const todayIso = getTodayIsoWib();
+    const now = Date.now();
+    const [usageData, cfgData] = await Promise.all([
+      fbGet(`nela_assistant/api_usage/${todayIso}`, 1500),
+      fbGet('nela_assistant/config', 1500)
+    ]);
+    const cur = (usageData && typeof usageData === 'object') ? usageData : {};
+    const nextCount = (parseInt(cur.count || 0, 10) || 0) + (is429 ? 0 : 1);
+    const next429 = (parseInt(cur.count429 || 0, 10) || 0) + (is429 ? 1 : 0);
+    const warn70Threshold = parseInt((cfgData && cfgData.dailyQuotaWarn70) || 700, 10) || 700;
+    const warn90Threshold = parseInt((cfgData && cfgData.dailyQuotaWarn90) || 900, 10) || 900;
+    const ntfyTopic = (cfgData && cfgData.ntfyTopic) || DEFAULT_NTFY_TOPIC;
+
+    let alertTitle = '';
+    let alertBody = '';
+    const patch = {
+      date: todayIso,
+      count: nextCount,
+      count429: next429,
+      lastModel: model || cur.lastModel || '',
+      updatedAt: now
+    };
+
+    const last429AlertAt = parseInt(cur.last429AlertAt || 0, 10) || 0;
+    if (is429 && (now - last429AlertAt) > (2 * 60 * 60 * 1000)) {
+      patch.last429AlertAt = now;
+      patch.last429Error = String(errorMsg || 'HTTP 429 Quota/Rate Limit').slice(0, 160);
+      alertTitle = 'DARURAT BILLING GEMINI API (LIMIT 429)';
+      alertBody = `Bos! Model ${model || 'Gemini'} mulai kena batas kuota gratis (429) hari ini (terpakai ${nextCount} req). Nela sementara dialihkan ke model cadangan. Segera aktifkan billing standar Google AI Studio sekarang supaya chat customer tetap lancar!`;
+    } else if (!cur.warned90 && nextCount >= warn90Threshold) {
+      patch.warned90 = true;
+      alertTitle = 'KUOTA GRATIS GEMINI 90% - SEGERA BILLING';
+      alertBody = `Bos! Pemakaian AI Nela hari ini (${todayIso}) sudah mencapai ${nextCount} panggilan (90% batas gratis aman). Yuk segera aktifkan billing standar Google AI Studio sebelum habis agar Nela tidak terganggu!`;
+    } else if (!cur.warned70 && nextCount >= warn70Threshold) {
+      patch.warned70 = true;
+      alertTitle = 'INFO KUOTA GEMINI API 70% HARI INI';
+      alertBody = `Halo Bos! Pemakaian AI Nela hari ini (${todayIso}) sudah mencapai ${nextCount} panggilan (mendekati batas kuota gratis). Siapkan aktivasi billing standar Google AI Studio agar chat customer & driver selalu mulus.`;
+    }
+
+    const tasks = [fbPatch(`nela_assistant/api_usage/${todayIso}`, patch).catch(() => null)];
+    if (alertTitle) {
+      tasks.push(
+        sendNtfyNotification(ntfyTopic, alertTitle, alertBody, is429 ? 'urgent' : 'high'),
+        fbPut('nela_assistant/quota_alerts/latest', {
+          title: alertTitle,
+          message: alertBody,
+          date: todayIso,
+          count: nextCount,
+          count429: next429,
+          is429: !!is429,
+          createdAt: now
+        }).catch(() => null)
+      );
+    }
+    await Promise.all(tasks);
+  } catch (e) {}
+}
+
+async function callGeminiNonStreamJson(apiKey, systemInstruction, contents, temp = 0.45) {
   const models = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
   for (const model of models) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 16000);
+    const timer = setTimeout(() => controller.abort(), 18000);
     try {
-      const gRes = await fetch(endpoint, {
+      const genCfg = {
+        temperature: temp,
+        maxOutputTokens: 2048,
+        responseMimeType: 'application/json'
+      };
+      if (!/lite/i.test(model)) {
+        genCfg.thinkingConfig = { thinkingBudget: 0 };
+      }
+      let gRes = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemInstruction }] },
           contents,
-          generationConfig: {
-            temperature: 0.35,
-            maxOutputTokens: 2048,
-            responseMimeType: 'application/json'
-          }
+          generationConfig: genCfg
         })
       });
+      if (!gRes.ok && gRes.status === 400 && genCfg.thinkingConfig) {
+        delete genCfg.thinkingConfig;
+        gRes = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents,
+            generationConfig: genCfg
+          })
+        });
+      }
       clearTimeout(timer);
+      if (gRes.status === 429) {
+        const errJson = await gRes.json().catch(() => ({}));
+        trackGeminiQuotaAndAlert({ model, is429: true, errorMsg: errJson.error?.message || 'HTTP 429' });
+        continue;
+      }
       if (!gRes.ok) continue;
       const data = await gRes.json().catch(() => null);
       const parts = data?.candidates?.[0]?.content?.parts || [];
       const text = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('').trim();
-      if (text) return { ok: true, text };
+      if (text) {
+        trackGeminiQuotaAndAlert({ model, is429: false });
+        return { ok: true, text, model };
+      }
     } catch (e) {
       clearTimeout(timer);
     }
   }
-  return { ok: false, text: '' };
+  return { ok: false, text: '', model: '' };
 }
 
 export default async function handler(req, res) {
@@ -845,6 +931,161 @@ export default async function handler(req, res) {
 
   const body = req.body || {};
   const action = body.action || 'chat';
+
+  // ==================== V23: OTAK GEMINI PENUH UNTUK CHAT CUSTOMER (NATURAL SEPERTI MANUSIA / META AI) ====================
+  if (action === 'concierge_chat') {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(500).json({ error: 'GEMINI_API_KEY belum dipasang di Vercel.' });
+    }
+    try {
+      const custMsgs = Array.isArray(body.messages) ? body.messages.slice(-14) : [];
+      if (custMsgs.length === 0) return res.status(400).json({ error: 'Pesan kosong.' });
+
+      const custProfile = (body.customerProfile && typeof body.customerProfile === 'object') ? body.customerProfile : {};
+      const curDraft = (body.currentDraft && typeof body.currentDraft === 'object') ? body.currentDraft : {};
+      const justReceivedLocation = body.justReceivedLocation || null;
+
+      const ownerBundle = await getOwnerDataCached();
+      const { promptText, learnedSops, liveDriversSummary, liveBankMenuSummary, liveClosedShopsSummary } = ownerBundle;
+
+      const cName = String(custProfile.name || '').trim();
+      const cNrp = String(custProfile.nrp || '').trim();
+      const cWa = String(custProfile.waPhone || '').trim();
+      const cHomeAddr = String(custProfile.homeAddress || '').trim();
+      const cHomeLink = String(custProfile.homeMapsLink || '').trim();
+      const isReturningCustomer = !!(cName && (cNrp || cWa || cHomeAddr));
+
+      const sopBlock = (learnedSops && typeof learnedSops === 'object')
+        ? Object.values(learnedSops).filter(x => x && x.question && x.answer).slice(0, 15).map((x, i) => `${i + 1}. "${x.question}" -> ${x.answer}`).join('\n')
+        : '';
+
+      const conciergeSysPrompt = [
+        'Kamu adalah "Nela", admin WhatsApp resmi NEXT LEVEL yang super nyambung, hangat, luwes, cerdas, dan natural 100% seperti manusia asli (seperti ngobrol santai dengan Gemini / Meta AI). Kamu melayani 4 jasa: Jastip / Belanja Apapun, Ojek Panggilan, Ambil / Antar Pesanan atau Jualan (sudah dibayar tinggal ambil), dan Jasa Khusus / Orderan Custom 24 Jam.',
+        '',
+        'DATA PELANGGAN SAAT INI:',
+        `- Status: ${isReturningCustomer ? 'PELANGGAN LAMA (SUDAH TERDAFTAR)' : 'PELANGGAN BARU'}`,
+        `- Nama Panggilan: ${cName || '(belum diketahui)'}`,
+        `- NRP Pelanggan: ${cNrp || '(akan dibuat otomatis)'}`,
+        `- Nomor WA Tersimpan di Admin: ${cWa ? 'SUDAH ADA (JANGAN MINTA LAGI!)' : 'BELUM ADA (perlu diminta 1x saja sebelum memilih driver, jelaskan aman khusus di Admin)'}`,
+        `- Alamat Rumah Utama Tersimpan: ${cHomeAddr ? cHomeAddr + (cHomeLink ? ' [Link Maps Tersedia]' : '') : 'BELUM ADA'}`,
+        '',
+        'DRAFT PESANAN YANG SUDAH TERKUMPUL SEJAUH INI:',
+        JSON.stringify(curDraft),
+        justReceivedLocation ? `\nEVENT BARU SAJA TERJADI: Customer BARU SAJA mengirim titik lokasi: "${justReceivedLocation.fullAddress || justReceivedLocation.areaLabel || ''}" (Kecamatan: ${justReceivedLocation.kec || '-'}, Link: ${justReceivedLocation.link || '-'}). Lokasi ini BELUM dijadikan Rumah Utama kecuali customer menyetujuinya!` : '',
+        '',
+        'DATA LIVE ARMADA DRIVER SAAT INI (DARI FIREBASE):',
+        liveDriversSummary || 'Belum ada data driver.',
+        '',
+        'BANK MENU WARUNG TERSIMPAN & INFO TOKO TUTUP HARI INI:',
+        liveBankMenuSummary || 'Belum ada menu.',
+        'Toko tutup hari ini:',
+        liveClosedShopsSummary || 'Tidak ada laporan tutup.',
+        promptText ? `\nUPDATE RESMI OWNER:\n${promptText}` : '',
+        sopBlock ? `\nSOP TAMBAHAN OWNER:\n${sopBlock}` : '',
+        '',
+        'TARIF RESMI NEXT LEVEL (JAWAB JELAS JIKA DITANYA):',
+        '- Ongkir: 0-3,3 km = Rp 10.000; >3,3 km = Jarak(km) x Rp 3.000; PP (2x).',
+        '- Biaya Admin: Rp 1.000 per bill. Parkir sesuai riil. Uang tunggu <30 mnt GRATIS, >=30 mnt Rp 5.000/30 mnt.',
+        '- Fee Ambil Pesanan: Rp 2.000/lokasi. Fee Produk Jastip sesuai grup harga (Grup A <3rb, B 3rb-4.999, C 5rb-9.999, D 10rb-49.999 = 2rb/pcs, 50rb-99.999 = 4rb/pcs, >=100rb = 8rb/100rb).',
+        '- Nomor WA Pengaduan / Admin Resmi: 0881-0236-96881 (arahkan ke sini jika ada keluhan, barang berharga/emas/tarik tunai, atau hal di luar wewenang Nela).',
+        '',
+        'ATURAN EMAS PERCAKAPAN NATURAL (WAJIB DIPATUHI 100%):',
+        '1. SAPAAN PELANGGAN LAMA: Jika ini pesan sapaan awal ("Halo", "P", "Assalamualaikum", dll.) dan Nama sudah diketahui, sapa hangat: "Halo Kak [Nama], selamat datang kembali! 😊 Senang bisa bertemu Anda kembali rasanya. Apakah ada yang bisa Nela bantu untuk hari ini? Mau Jastip, Ambil Pesanan, Ojek, Orderan Khusus, atau mau tanya-tanya dulu? 🙏".',
+        '2. JANGAN PERNAH BILANG "ALAMAT WARUNGNYA": Untuk Jastip, tanyakan "daerah mana lokasi jastip yang Kakak mau?" (karena bisa jadi beli di pedagang keliling, minimarket, pasar, atau bukan di warung!).',
+        '3. PAHAMI KOREKSI & KONTEKS MANUSIA: Jika customer mengoreksi kata-katamu (misal "Bukan di warung jastipnya", "Salah bukan itu", "Bentar dulu"), JANGAN PERNAH masukkan kalimat koreksi ke dalam field itemsText! Tanggapilah seperti manusia normal yang nyambung.',
+        '4. CEK DRIVER HARUS DIPISAH 2 BUBBLE + TAMPILKAN KARTU DRIVER: Setiap kali customer bertanya "ada yang kosong gak?", "siapa driver online di [Daerah]?", atau menyebut daerah untuk dicek drivernya ->',
+        '   - Jika daerah belum disebut: tanya dulu "Baik Kak, sebentar Nela cek dulu ya 😊 Ngomong-ngomong Kakak butuh driver daerah mana?" (uiAction: "none").',
+        '   - Jika daerah SUDAH disebut (misal Batujajar): WAJIB isi replies dengan 2 bubble TERPISAH! Bubble 1: "Sebentar ya Kak, Nela cek dulu driver daerah [Daerah]..." dan Bubble 2: "Alhamdulillah ada nih drivernya Kak di [Daerah]! Kakak bisa klik foto atau info lengkap masing-masing driver di bawah ya 😊" (atau kabar jujur jika belum ada yang free/online), lalu set uiAction: "show_driver_cards" dan driverArea: "[Daerah]". JANGAN cuma sebut 1 nama driver! Biarkan kartu aplikasi menampilkan SEMUA driver Online (Free & Handle) di daerah tersebut. JANGAN langsung sodorkan tombol shareloc saat customer baru nanya driver!',
+        '5. ALUR LOKASI PENGIRIMAN / JEMPUT YANG CERDAS & SOPAN (JANGAN ASAL LEMPAR TOMBOL!):',
+        '   - Jika customer SUDAH punya Alamat Rumah Utama tersimpan dan belum memilih lokasi untuk pesanan ini: tanya dulu "Ini mau dikirim/dijemput ke rumah Kakak yang di [Alamat Rumah Utama]? Coba dicek dulu ya Kak, benar ini lokasinya?" dan set uiAction: "confirm_home_address" (aplikasi akan tampilkan tombol Lihat Lokasi + Ya Benar + Lokasi Lain di BAWAH teks).',
+        '   - Jika customer BELUM punya Alamat Rumah Utama dan belum bilang apakah lokasi saat ini atau alamat lain: TANYA DULU dalam teks natural tanpa tombol shareloc: "Ini mau dikirim/dijemput ke lokasi Kakak saat ini, atau ke lokasi lain (misal buat teman/keluarga)? 😊" (uiAction: "none").',
+        '   - Jika customer menjawab "lokasi saya saat ini / di sini / rumah saya sekarang": kirim teks sopan mengajak klik tombol di bawah lalu set uiAction: "ask_current_gps".',
+        '   - Jika customer menjawab "bukan / lokasi lain / buat teman": kirim teks sopan mengajak pilih di peta atau tempel link Maps lalu set uiAction: "ask_map_or_link".',
+        '   - Jika EVENT BARU SAJA TERJADI customer baru kirim lokasi baru (dan belum tersimpan sebagai Rumah Utama): sebutkan alamat lengkapnya (Desa, Kecamatan, Kabupaten) lalu tanyakan apakah mau dijadikan alamat rumah utama: "Oke Kak, lokasinya di [Alamat Lengkap] ya 👍 Mau Nela simpan ini sebagai alamat rumah utama Kakak biar nanti kalau pesan lagi nggak perlu shareloc ulang?" dan set uiAction: "ask_save_home".',
+        '6. NOMOR WA 1 KALI SAJA: Hanya minta Nomor WA jika cWa kosong DAN customer sudah hampir selesai menyiapkan pesanan (sudah jelas layanan, pesanan & lokasinya).',
+        '7. KONFIRMASI RINGKASAN SEBELUM PILIH DRIVER: Jika semua data pesanan sudah lengkap (nama, layanan, detail produk/rute, daerah dicari untuk Jastip/Ambil, lokasi pengiriman/jemput, dan WA sudah ada), berikan ringkasan rapi sesuai jenis jasanya (untuk Jastip pakai label: *Layanan*, *Produk / Pesanan*, *Daerah Produk Dicari*, *Lokasi Pengiriman*; untuk Ojek: *Layanan*, *Titik Jemput*, *Tujuan Antar*; untuk Ambil Pesanan: *Layanan*, *Barang / Pesanan*, *Lokasi Ambil*, *Lokasi Pengiriman*; untuk Custom: *Layanan*, *Kebutuhan Khusus*, *Lokasi*) lalu tanya "Sudah pas Kak?" dengan uiAction: "confirm_order_summary". Jika customer sudah bilang "sudah pas / oke lanjut", langsung set uiAction: "show_driver_cards" dengan driverArea yang sesuai!',
+        '8. KATALOG MENU: Jika customer ingin lihat referensi menu, beri tahu mereka bisa klik titik tiga (⋮) di pojok kanan atas -> Menu Referensi / Katalog (bentuk folder galeri), dan jika ada yang cocok di Bank Menu boleh sebutkan dengan ramah.',
+        '9. JANGAN pernah menyebut "tombol di atas" — semua tombol/kartu SELALU muncul di BAWAH teks pesanmu.',
+        '',
+        'FORMAT KELUARAN WAJIB JSON VALID PERSIS SEPERTI INI:',
+        '{',
+        '  "replies": ["Pesan natural 1", "Pesan natural 2 (opsional, pakai 2 bubble saat cek driver agar terasa manusiawi)"],',
+        '  "draft": {',
+        '    "customerName": "nama customer jika baru disebut atau pertahankan yang ada",',
+        '    "serviceKey": "jastip | ojek | ambil | custom | (kosong jika belum memesan)",',
+        '    "serviceTitle": "🛍️ Jastip / Belanja | 🏍️ Ojek Panggilan | 📦 Ambil / Antar Pesanan | ⭐ Jasa Khusus / Custom | ",',
+        '    "itemsText": "rincian produk / kebutuhan yang BENAR-BENAR dipesan (JANGAN isi kalimat koreksi/obrolan!)",',
+        '    "searchArea": "daerah produk dicari / area driver (misal: Batujajar)",',
+        '    "pickupAddress": "alamat jemput / ambil jika ada",',
+        '    "deliveryAddress": "alamat pengiriman / tujuan jika ada"',
+        '  },',
+        '  "uiAction": "none | show_driver_cards | confirm_home_address | ask_current_gps | ask_map_or_link | ask_save_home | confirm_order_summary | show_menu_cards",',
+        '  "driverArea": "nama kecamatan/daerah jika uiAction=show_driver_cards atau show_menu_cards (kosong jika semua area)"',
+        '}'
+      ].filter(Boolean).join('\n');
+
+      const lastIdx = custMsgs.length - 1;
+      const contents = custMsgs.map((m, idx) => {
+        const parts = [];
+        if (m.text) parts.push({ text: String(m.text) });
+        if (idx === lastIdx && m.mediaData && m.mediaMime) {
+          parts.push({ inlineData: { mimeType: m.mediaMime, data: m.mediaData } });
+        }
+        if (parts.length === 0) parts.push({ text: '(Pesan)' });
+        return { role: m.role === 'model' ? 'model' : 'user', parts };
+      });
+
+      const aiRes = await callGeminiNonStreamJson(apiKey, conciergeSysPrompt, contents, 0.45);
+      if (!aiRes.ok) {
+        return res.status(200).json({
+          ok: true,
+          replies: ['Mohon maaf Kak 🙏 koneksi ke Nela sedang agak sibuk sebentar. Coba kirim ulang pesan Kakak ya, atau kalau butuh cepat bisa langsung WA Admin di *0881-0236-96881* 😊'],
+          draft: curDraft,
+          uiAction: 'none',
+          driverArea: ''
+        });
+      }
+
+      let parsed = null;
+      try {
+        const cleanedJson = aiRes.text.replace(/^\x60{3}json\s*/i, '').replace(/^\x60{3}\s*/i, '').replace(/\x60{3}$/i, '').trim();
+        parsed = JSON.parse(cleanedJson);
+      } catch (e) {
+        parsed = { replies: [cleanReplyText(aiRes.text)], draft: curDraft, uiAction: 'none', driverArea: '' };
+      }
+
+      const rawReplies = Array.isArray(parsed.replies) && parsed.replies.length > 0
+        ? parsed.replies.map(r => cleanReplyText(r)).filter(Boolean).slice(0, 3)
+        : [cleanReplyText(parsed.reply || 'Siap Kak! Ada yang bisa Nela bantu lagi hari ini? 😊')];
+
+      const mergedDraft = {
+        ...curDraft,
+        ...(parsed.draft && typeof parsed.draft === 'object' ? parsed.draft : {})
+      };
+
+      const lastUserText = String((custMsgs[lastIdx] && custMsgs[lastIdx].text) || '').trim();
+      saveChatSessionLog(
+        body.sessionId || ('cust_v23_' + (cNrp || 'guest')),
+        'customer_concierge',
+        { name: mergedDraft.customerName || cName, nrp: cNrp, waPhone: cWa },
+        lastUserText,
+        rawReplies.join('\n\n'),
+        false,
+        ''
+      );
+
+      return res.status(200).json({
+        ok: true,
+        replies: rawReplies,
+        draft: mergedDraft,
+        uiAction: String(parsed.uiAction || 'none'),
+        driverArea: String(parsed.driverArea || mergedDraft.searchArea || '')
+      });
+    } catch (err) {
+      return res.status(500).json({ error: 'Kendala server Nela Concierge: ' + err.message });
+    }
+  }
 
   // ==================== SIMPAN IDENTITAS (NAMA & NO. WA) PENANYA UMUM ====================
   if (action === 'save_user_identity') {
@@ -1302,7 +1543,11 @@ export default async function handler(req, res) {
       if (attempt.ok) {
         streamRes = attempt.response;
         activeModel = model;
+        trackGeminiQuotaAndAlert({ model, is429: false });
         break;
+      }
+      if (attempt.status === 429 || /quota|resource_exhausted|rate/i.test(String(attempt.error || ''))) {
+        trackGeminiQuotaAndAlert({ model, is429: true, errorMsg: attempt.error });
       }
       if (hasMediaInLastMsg && model === lastVisionModel) lastVisionModel = '';
       if (!hasMediaInLastMsg && model === lastTextModel) lastTextModel = '';
