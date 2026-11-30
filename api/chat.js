@@ -7,37 +7,129 @@ const DEFAULT_NTFY_TOPIC = 'nextlevel-nela-owner';
 let cachedOwnerData = { promptText: '', learnedSops: null, liveDriversSummary: '', fetchedAt: 0 };
 const GHOST_DRIVER_TIMEOUT_MS = 8 * 60 * 60 * 1000;
 
-function summarizeLiveDrivers(standbyMap) {
-  if (!standbyMap || typeof standbyMap !== 'object') return 'Belum ada driver yang menyalakan status Online saat ini.';
+function summarizeLiveDrivers(standbyMap, driversMap = null) {
   const now = Date.now();
-  const active = Object.values(standbyMap).filter((d) => {
-    if (!d || d.isOnline !== true) return false;
-    const lastTs = parseInt(d.lastActiveAt || d.updatedAt || 0, 10);
-    if (lastTs > 0 && (now - lastTs) > GHOST_DRIVER_TIMEOUT_MS) return false;
-    return true;
-  });
-  if (active.length === 0) return 'Saat ini belum ada driver yang sedang menyalakan status Online di aplikasi.';
-  const freeCnt = active.filter((d) => d.availabilityStatus !== 'busy').length;
-  const busyCnt = active.length - freeCnt;
-  const areaCount = {};
-  active.forEach((d) => {
-    const locs = d.locations ? Object.values(d.locations) : [];
-    const seenKec = new Set();
-    locs.forEach((l) => {
-      const kec = String((l && l.kecamatan) || '').trim();
-      if (kec && !seenKec.has(kec.toLowerCase())) {
-        seenKec.add(kec.toLowerCase());
-        if (!areaCount[kec]) areaCount[kec] = { free: 0, busy: 0 };
-        if (d.availabilityStatus !== 'busy') areaCount[kec].free++;
-        else areaCount[kec].busy++;
-      }
+  const byArea = {};
+  let totalFree = 0, totalBusy = 0, totalOff = 0;
+
+  const mergedKeys = new Set([
+    ...Object.keys((standbyMap && typeof standbyMap === 'object') ? standbyMap : {}),
+    ...Object.keys((driversMap && typeof driversMap === 'object') ? driversMap : {})
+  ]);
+
+  mergedKeys.forEach((nrp) => {
+    const sb = (standbyMap && standbyMap[nrp]) || {};
+    const dr = (driversMap && driversMap[nrp]) || {};
+    if (dr.archived) return;
+    const name = String(sb.driverName || dr.driver || (dr.ktpData && dr.ktpData.nama) || '').trim();
+    if (!name) return;
+
+    const lastTs = parseInt(sb.lastActiveAt || sb.updatedAt || dr.updatedAt || 0, 10);
+    const isOnline = (sb.isOnline === true) && !(lastTs > 0 && (now - lastTs) > GHOST_DRIVER_TIMEOUT_MS);
+    const isBusy = isOnline && (sb.availabilityStatus === 'busy');
+    const statusKey = !isOnline ? 'off' : (isBusy ? 'busy' : 'free');
+
+    if (statusKey === 'free') totalFree++;
+    else if (statusKey === 'busy') totalBusy++;
+    else totalOff++;
+
+    const locsRaw = sb.locations ? Object.values(sb.locations) : (Array.isArray(dr.standbyLocations) ? dr.standbyLocations : []);
+    const kecList = [];
+    locsRaw.forEach((l) => {
+      const k = String((l && l.kecamatan) || '').trim();
+      if (k && !kecList.some((x) => x.toLowerCase() === k.toLowerCase())) kecList.push(k);
+    });
+    if (kecList.length === 0) {
+      const fbKec = String(dr.currentArea || (dr.ktpData && dr.ktpData.kecamatan) || 'Batujajar').trim();
+      if (fbKec) kecList.push(fbKec);
+    }
+
+    const labelWithInfo = isBusy
+      ? `${name} (Sedang Handle${sb.busySinceTime ? ' sejak ' + sb.busySinceTime : ''}, bisa antre)`
+      : name;
+
+    kecList.forEach((kec) => {
+      const normKey = kec.toLowerCase();
+      if (!byArea[normKey]) byArea[normKey] = { title: kec, free: [], busy: [], off: [] };
+      byArea[normKey][statusKey].push(labelWithInfo);
     });
   });
-  const areaLines = Object.keys(areaCount).map((k) => {
-    const c = areaCount[k];
-    return `${k} (${c.free} Free, ${c.busy} Sedang Handle)`;
+
+  const areaLines = Object.values(byArea).map((a) => {
+    const parts = [];
+    if (a.free.length) parts.push(`Online Free: ${a.free.join(', ')}`);
+    if (a.busy.length) parts.push(`Sedang Handle: ${a.busy.join(', ')}`);
+    if (a.off.length) parts.push(`Offline: ${a.off.join(', ')}`);
+    return `- Wilayah ${a.title}: ${parts.join(' | ')}`;
   });
-  return `Total ${active.length} driver sedang Online sekarang (${freeCnt} Free, ${busyCnt} Sedang Handle). Sebaran wilayah standby: ${areaLines.length > 0 ? areaLines.join('; ') : 'aktif di area NEXT LEVEL'}.`;
+
+  if (totalFree + totalBusy + totalOff === 0) {
+    return 'Belum ada data driver aktif saat ini.';
+  }
+  return `Ringkasan Armada Live: ${totalFree} Online Free, ${totalBusy} Sedang Handle, ${totalOff} Offline.
+${areaLines.join('\n')}`;
+}
+
+async function fetchLiveDriverFinanceSummary(nrp) {
+  const cleanNrp = String(nrp || '').trim();
+  if (!cleanNrp) return '';
+  const [drvData, billsV2Map, leadInfo] = await Promise.all([
+    fbGet(`drivers/${encodeURIComponent(cleanNrp)}`, 2200),
+    fbGet(`driver_bills_v2/${encodeURIComponent(cleanNrp)}`, 2200),
+    fbGet(`lead_drivers/${encodeURIComponent(cleanNrp)}`, 1500)
+  ]);
+  if (!drvData || typeof drvData !== 'object') return '';
+
+  const isLead = !!(leadInfo || drvData.isLeadDriver);
+  const exemptF = isLead && !(leadInfo && parseInt(leadInfo.penaltyUntil || 0, 10) > Date.now());
+  const billsArr = (billsV2Map && typeof billsV2Map === 'object')
+    ? Object.values(billsV2Map).filter((b) => b && b.status !== 'void')
+    : [];
+  const unpaidV2 = billsArr.filter((b) => b.status === 'unpaid').sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+  const coLot = parseInt(drvData.carryOverLot || 0, 10) || 0;
+  const coK = parseInt(drvData.carryOverK || 0, 10) || 0;
+  const coA = parseInt(drvData.carryOverA || 0, 10) || 0;
+  const coF = exemptF ? 0 : (parseInt(drvData.carryOverF || 0, 10) || 0);
+
+  let effLot = parseInt(drvData.lot || 0, 10) || 0;
+  let effK = parseInt(drvData.k ?? drvData.K ?? 0, 10) || 0;
+  let effA = parseInt(drvData.a ?? drvData.A ?? 0, 10) || 0;
+  let effF = exemptF ? 0 : (parseInt(drvData.f ?? drvData.F ?? 0, 10) || 0);
+  let effT = effK + effA + effF;
+
+  if (billsArr.length > 0) {
+    const sumV2Lot = coLot + unpaidV2.length;
+    const sumV2K = coK + unpaidV2.reduce((s, b) => s + (parseInt(b.k || 0, 10) || 0), 0);
+    const sumV2A = coA + unpaidV2.reduce((s, b) => s + (parseInt(b.a || 0, 10) || 0), 0);
+    const sumV2F = exemptF ? 0 : (coF + unpaidV2.reduce((s, b) => s + (parseInt(b.f || 0, 10) || 0), 0));
+    const sumV2T = sumV2K + sumV2A + sumV2F;
+
+    if (drvData.carryOverInitialized || sumV2T >= effT) {
+      effLot = sumV2Lot; effK = sumV2K; effA = sumV2A; effF = sumV2F; effT = sumV2T;
+    }
+  }
+
+  const sisaLimit = Math.max(0, 50000 - effT);
+  const unpaidLines = unpaidV2.slice(0, 12).map((b, i) => {
+    const bT = (parseInt(b.k || 0, 10) || 0) + (parseInt(b.a || 0, 10) || 0) + (exemptF ? 0 : (parseInt(b.f || 0, 10) || 0));
+    return `  ${i + 1}. ${b.dateISO || '-'} ${b.time || ''} — ${b.serviceName || 'ORDER'} (${b.lotCode || '-'}) -> Setor Rp ${bT.toLocaleString('id-ID')}`;
+  }).join('\n');
+
+  const coNote = (coLot > 0 || coK + coA + coF > 0)
+    ? `Termasuk saldo bawaan / penyesuaian sebelumnya: ${coLot} LOT (Rp ${(coK + coA + coF).toLocaleString('id-ID')}).`
+    : '';
+
+  return [
+    `DATA KEUANGAN & SETORAN LIVE MILIK DRIVER INI (NRP ${cleanNrp} — DITARIK LANGSUNG DARI FIREBASE):`,
+    `- Status Akun: ${isLead ? (exemptF ? 'LEAD DRIVER AKTIF (F = Rp 0)' : 'LEAD DRIVER (Masa Evaluasi)') : 'Driver Reguler'}`,
+    `- Posisi LOT Aktif (Belum Setor): ${effLot} Order`,
+    `- Rincian Wajib Setor Sekarang: Kas (K) = Rp ${effK.toLocaleString('id-ID')} | Admin (A) = Rp ${effA.toLocaleString('id-ID')} | Fee (F) = Rp ${effF.toLocaleString('id-ID')}`,
+    `- TOTAL WAJIB SETOR (T) SEKARANG: Rp ${effT.toLocaleString('id-ID')} (${effT >= 50000 ? 'SUDAH MENCAPAI BATAS WAJIB SETOR RP 50.000' : 'masih ada ruang Rp ' + sisaLimit.toLocaleString('id-ID') + ' sebelum batas Rp 50.000'})`,
+    coNote,
+    unpaidLines ? `- Daftar Bill Belum Setor Terbaru:\n${unpaidLines}` : '- Tidak ada bill unpaid terpisah di buku baru.',
+    `- ATURAN JAWAB: Jika driver bertanya "berapa setoran saya?", "saya harus bayar berapa?", atau mengecek tagihannya, WAJIB jawab langsung dengan angka TOTAL WAJIB SETOR (T) = Rp ${effT.toLocaleString('id-ID')} beserta rincian K/A/F dan daftar orderan belum setornya di atas! Jika menurut driver masih ada selisih dari transaksi lama sebelum update, sampaikan ramah agar konfirmasi ke Admin/Owner (WA 0889-7132-0461) supaya Admin langsung luruskan lewat tombol Koreksi LOT & Tagihan di Aplikasi Admin.`
+  ].filter(Boolean).join('\n');
 }
 function getTodayIsoWib() {
   const nowWib = new Date(Date.now() + 7 * 60 * 60 * 1000);
@@ -155,17 +247,18 @@ async function fbDelete(path) {
 async function getOwnerDataCached() {
   // REVISI V22: Tarik segar seluruh data live Firebase (Prompt Owner, SOP, Driver Online, Bank Menu Warung, Laporan Toko Tutup Hari Ini)
   const todayIso = getTodayIsoWib();
-  const [promptData, learnedSopsMap, standbyMap, bankMenuMap, closedTodayMap] = await Promise.all([
+  const [promptData, learnedSopsMap, standbyMap, driversMap, bankMenuMap, closedTodayMap] = await Promise.all([
     fbGet('nela_assistant/owner_prompt', 2500),
     fbGet('nela_assistant/learned_sops', 2500),
     fbGet('driver_standby_locations', 1800),
+    fbGet('drivers', 1800),
     fbGet('bank_menu_warung', 2200),
     fbGet(`shop_status_today/${todayIso}`, 1500)
   ]);
   cachedOwnerData = {
     promptText: (promptData && promptData.text) ? promptData.text : '',
     learnedSops: learnedSopsMap || null,
-    liveDriversSummary: summarizeLiveDrivers(standbyMap),
+    liveDriversSummary: summarizeLiveDrivers(standbyMap, driversMap),
     liveBankMenuSummary: summarizeBankMenu(bankMenuMap),
     liveClosedShopsSummary: summarizeClosedShopsToday(closedTodayMap),
     fetchedAt: Date.now()
@@ -252,8 +345,9 @@ function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSumm
   const isKnownAppMember = (cleanCtxKey === 'driver' && !!uName) || (cleanCtxKey === 'customer' && !!uName && !!uWa) || (cleanCtxKey === 'admin');
 
   let identityPromptBlock = '';
-  if (cleanCtxKey === 'driver' && uName) {
-    identityPromptBlock = `IDENTITAS PENANYA (TERDETEKSI OTOMATIS DARI APLIKASI DRIVER): Nama Driver = "${uName}"${uNrp ? ` (NRP: ${uNrp})` : ''}. Sapa dengan akrab & hormat memanggil namanya, misal "Halo Kang ${uName}" atau "Halo Rekan ${uName}"! JANGAN menanyakan nama atau nomor WA-nya lagi karena sudah terdaftar sebagai mitra driver.`;
+  if (cleanCtxKey === 'driver' && (uName || uNrp)) {
+    const finBlock = (liveExtra && liveExtra.liveDriverFinance) ? `\n\n${liveExtra.liveDriverFinance}` : '';
+    identityPromptBlock = `IDENTITAS PENANYA (TERDETEKSI OTOMATIS DARI APLIKASI DRIVER): Nama Driver = "${uName || 'Mitra Driver'}"${uNrp ? ` (NRP: ${uNrp})` : ''}. Sapa dengan akrab & hormat memanggil namanya, misal "Halo Kang ${uName || 'Mitra'}" atau "Halo Rekan ${uName || 'Mitra'}"! JANGAN menanyakan nama atau nomor WA-nya lagi karena sudah terdaftar sebagai mitra driver.${finBlock}`;
   } else if ((cleanCtxKey === 'customer' || cleanCtxKey === 'customer_concierge') && uName) {
     const savedAddrs = (userIdentity && Array.isArray(userIdentity.savedAreas) && userIdentity.savedAreas.length > 0)
       ? ` | Alamat tersimpan: ${userIdentity.savedAreas.join(', ')}`
@@ -480,7 +574,7 @@ ${(liveExtra && liveExtra.liveClosedShopsSummary) || 'Tidak ada laporan toko tut
   * **Form Bill otomatis kosong** begitu bill sah tersimpan ke Firebase (tombol Tutup Bill di struk dihapus, tombol **➕ Buat Bill Susulan** tetap selalu siap dipakai).
   * **Ceklis Produk [⬜] → [✅]** di Form Bill Jastip + pengingat melayang Nela berapa produk lagi yang belum diceklis.
   * **Tombol Kendala tanpa tanda seru** ("Klik di sini kalau toko tutup / tidak jualan / cancel") di Jastip (Toko & per-Produk), Ambil Pesanan, dan Custom (kecuali Ojek): harga & fee Rp 0, ongkir rute + Admin Rp 1.000 tetap masuk bill.
-  * **Tombol 1-klik `✕` Hapus Link** di sebelah kanan setiap kolom link Maps, **Pop-up Konfirmasi Lengkap** sebelum cetak bill (mengecek Maps + semua produk, jumlah, harga, fee + peringatan merah jika ada produk belum diisi harganya), serta tombol **🍽️ Bank Menu** di atas keyboard chat (berbagi antar-driver + pengingat Nela tiap kirim foto).
+  * **Tombol 1-klik (✕) Hapus Link** di sebelah kanan setiap kolom link Maps, **Pop-up Konfirmasi Lengkap** sebelum cetak bill (mengecek Maps + semua produk, jumlah, harga, fee + peringatan merah jika ada produk belum diisi harganya), serta tombol **🍽️ Bank Menu** di atas keyboard chat (berbagi antar-driver + pengingat Nela tiap kirim foto).
 - **Aplikasi Admin V22-B:**
   * **Studio Screenshot Testimoni Siap Status WA (PNG 9:16)** di Tab Order: deteksi otomatis momen menarik (sapaan ramah driver, obrolan seru/lucu, foto produk, struk bill), sensor privasi pintar (nama customer, RT/RW/alamat spesifik, link Maps rumah, no. HP & rekening disensor, sedangkan **Desa/Kecamatan** & **Nama Driver** tetap tampil!), dan 1-klik unduh gambar PNG siap Status WA/FB/TikTok.
   * **Galeri Foto Produk & Bank Menu Warung** di Tab Order Admin: kumpulkan otomatis seluruh foto menu warung & foto produk dari chat driver, tinggal 1-klik unduh untuk konten marketing atau tambah menu/voucher baru.
@@ -1141,14 +1235,20 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Format pesan tidak valid.' });
     }
 
-    const { promptText, learnedSops, liveDriversSummary, liveBankMenuSummary, liveClosedShopsSummary } = await getOwnerDataCached();
+    const [ownerBundle, liveDriverFinance] = await Promise.all([
+      getOwnerDataCached(),
+      (String(appContext || '').toLowerCase() === 'driver' && userIdentity && userIdentity.nrp)
+        ? fetchLiveDriverFinanceSummary(userIdentity.nrp)
+        : Promise.resolve('')
+    ]);
+    const { promptText, learnedSops, liveDriversSummary, liveBankMenuSummary, liveClosedShopsSummary } = ownerBundle;
     const systemInstruction = buildSystemInstruction(
       promptText,
       learnedSops,
       liveDriversSummary,
       appContext || 'general',
       userIdentity || null,
-      { liveBankMenuSummary, liveClosedShopsSummary }
+      { liveBankMenuSummary, liveClosedShopsSummary, liveDriverFinance }
     );
 
     const recentMessages = messages.slice(-6);
