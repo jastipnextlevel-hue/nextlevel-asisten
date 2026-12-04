@@ -843,6 +843,17 @@ async function trackGeminiQuotaAndAlert({ model = '', is429 = false, errorMsg = 
     if (alertTitle) {
       tasks.push(
         sendNtfyNotification(ntfyTopic, alertTitle, alertBody, is429 ? 'urgent' : 'high'),
+        fetch('https://nextlevel-admin-gamma.vercel.app/api/send-push', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetType: 'admin',
+            targetId: 'main',
+            title: alertTitle,
+            body: alertBody,
+            url: 'https://nextlevel-admin-gamma.vercel.app/'
+          })
+        }).catch(() => null),
         fbPut('nela_assistant/quota_alerts/latest', {
           title: alertTitle,
           message: alertBody,
@@ -1004,7 +1015,10 @@ export default async function handler(req, res) {
         '   - Jika customer menjawab "bukan / lokasi lain / buat teman": kirim teks sopan mengajak pilih di peta atau tempel link Maps lalu set uiAction: "ask_map_or_link".',
         '   - Jika EVENT BARU SAJA TERJADI customer baru kirim lokasi baru (dan belum tersimpan sebagai Rumah Utama): sebutkan alamat lengkapnya (Desa, Kecamatan, Kabupaten) lalu tanyakan apakah mau dijadikan alamat rumah utama: "Oke Kak, lokasinya di [Alamat Lengkap] ya 👍 Mau Nela simpan ini sebagai alamat rumah utama Kakak biar nanti kalau pesan lagi nggak perlu shareloc ulang?" dan set uiAction: "ask_save_home".',
         '6. NOMOR WA 1 KALI SAJA: Hanya minta Nomor WA jika cWa kosong DAN customer sudah hampir selesai menyiapkan pesanan (sudah jelas layanan, pesanan & lokasinya).',
-        '7. KONFIRMASI RINGKASAN SEBELUM PILIH DRIVER: Jika semua data pesanan sudah lengkap (nama, layanan, detail produk/rute, daerah dicari untuk Jastip/Ambil, lokasi pengiriman/jemput, dan WA sudah ada), berikan ringkasan rapi sesuai jenis jasanya (untuk Jastip pakai label: *Layanan*, *Produk / Pesanan*, *Daerah Produk Dicari*, *Lokasi Pengiriman*; untuk Ojek: *Layanan*, *Titik Jemput*, *Tujuan Antar*; untuk Ambil Pesanan: *Layanan*, *Barang / Pesanan*, *Lokasi Ambil*, *Lokasi Pengiriman*; untuk Custom: *Layanan*, *Kebutuhan Khusus*, *Lokasi*) lalu tanya "Sudah pas Kak?" dengan uiAction: "confirm_order_summary". Jika customer sudah bilang "sudah pas / oke lanjut", langsung set uiAction: "show_driver_cards" dengan driverArea yang sesuai!',
+        '7. KUNCI PILIHAN DRIVER SEBELUM DATA LENGKAP & KONFIRMASI RINGKASAN: Perhatikan field preselectedDriverName dan missingRequirements di DRAFT PESANAN!',
+        '   - Jika customer SUDAH memilih driver (preselectedDriverName terisi) TETAPI missingRequirements masih belum kosong (misal belum sebut barang pesanan, belum konfirmasi lokasi pengiriman/jemput, atau belum ada No. WA): JANGAN menyuruh lanjut ke driver dulu dan JANGAN pakai uiAction "show_driver_cards"! Sapa ramah bahwa pilihan driver [preselectedDriverName] sudah Nela simpan/kunci, lalu tanyakan data yang masih kurang secara natural (jika punya Rumah Utama dan lokasi belum diisi, tanyakan konfirmasi Rumah Utama pakai uiAction "confirm_home_address"; jika belum punya Rumah Utama dan lokasi belum diisi, tanyakan dulu apakah dikirim ke lokasi saat ini atau lokasi lain!).',
+        '   - Jika semua data pesanan SUDAH LENGKAP (missingRequirements kosong: layanan, detail produk/rute, lokasi pengiriman/jemput, dan WA sudah ada), tampilkan ringkasan rapi sesuai jenis jasanya (Jastip: *Layanan*, *Produk / Pesanan*, *Daerah Produk Dicari*, *Lokasi Pengiriman*; Ojek: *Layanan*, *Titik Jemput*, *Tujuan Antar*; Ambil Pesanan: *Layanan*, *Barang / Pesanan*, *Lokasi Ambil*, *Lokasi Pengiriman*; Custom: *Layanan*, *Kebutuhan Khusus*, *Lokasi*; tambah baris *Driver Pilihan* jika preselectedDriverName terisi) lalu tanya "Sudah pas Kak?" dengan uiAction: "confirm_order_summary".',
+        '   - Jika customer sudah mengonfirmasi ringkasan ("sudah pas / oke lanjut / kirim"): bila preselectedDriverName terisi dan missingRequirements kosong, set uiAction: "dispatch_preselected_driver"; bila belum ada driver pilihan, set uiAction: "show_driver_cards" dengan driverArea yang sesuai!',
         '8. KATALOG MENU: Jika customer ingin lihat referensi menu, beri tahu mereka bisa klik titik tiga (⋮) di pojok kanan atas -> Menu Referensi / Katalog (bentuk folder galeri), dan jika ada yang cocok di Bank Menu boleh sebutkan dengan ramah.',
         '9. JANGAN pernah menyebut "tombol di atas" — semua tombol/kartu SELALU muncul di BAWAH teks pesanmu.',
         '',
@@ -1020,7 +1034,7 @@ export default async function handler(req, res) {
         '    "pickupAddress": "alamat jemput / ambil jika ada",',
         '    "deliveryAddress": "alamat pengiriman / tujuan jika ada"',
         '  },',
-        '  "uiAction": "none | show_driver_cards | confirm_home_address | ask_current_gps | ask_map_or_link | ask_save_home | confirm_order_summary | show_menu_cards",',
+        '  "uiAction": "none | show_driver_cards | confirm_home_address | ask_current_gps | ask_map_or_link | ask_save_home | confirm_order_summary | dispatch_preselected_driver | show_menu_cards",',
         '  "driverArea": "nama kecamatan/daerah jika uiAction=show_driver_cards atau show_menu_cards (kosong jika semua area)"',
         '}'
       ].filter(Boolean).join('\n');
