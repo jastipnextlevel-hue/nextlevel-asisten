@@ -419,7 +419,7 @@ GAYA JAWAB WAJIB (PAHAM TOTAL, TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
 - 4 Layanan Utama:
   1) **Jastip / Belanja Apapun:** Beli makanan (batagor, bakso, seblak, dll.), minuman, belanja pasar, minimarket/supermarket, obat, pakaian; bisa multi-toko & multi-produk dalam 1 pesanan.
   2) **Ojek Panggilan:** Antar-jemput aman & nyaman ke mana saja, mendukung Sekali Jalan (1x) atau Pulang-Pergi / PP (2x).
-  3) **Ambil / Antar Pesanan atau Jualanmu (Sudah Dibayar, Tinggal Ambil):** Bisa pilih arah: ambil pesanan lunas di 1 atau banyak toko, ATAU antarkan jualan ke 1 atau banyak alamat pembeli -> fee flat hemat Rp 2.000/lokasi.
+  3) **Ambil / Antar Pesanan atau Jualanmu (Sudah Dibayar, Tinggal Ambil):** Bisa pilih arah: ambil pesanan lunas di 1 atau banyak toko, ATAU antarkan jualan ke 1 atau banyak alamat pembeli -> fee standar **Rp 2.000** untuk 1 pengiriman normal (1 jemput -> 1 antar tetap Rp 2.000, BUKAN Rp 4.000; kecuali barang butuh effort lebih seperti panjang & lebar, berat, atau banyak banget ada tambahan **Fee Kesepakatan** dengan driver).
   4) **Jasa Khusus / Orderan Custom:** Temenin di RS, antre obat, gedor kos kesiangan, antar hewan peliharaan, atau request khusus lainnya (privasi terjaga).
 - Barang Berharga / Risiko Tinggi (Pembelian & Jual Emas, Perhiasan, Dokumen Penting, Tarik Tunai Uang Besar): Wajib langsung ke WA Tim Khusus Terpercaya di 0881-0221-86539 (https://wa.me/62881022186539) agar ditangani langsung oleh tim terpercaya kami.
 
@@ -437,6 +437,7 @@ GAYA JAWAB WAJIB (PAHAM TOTAL, TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
 - Ongkir: 0 s/d 3,3 km = Rp 10.000 (minimal). Di atas 3,3 km = Jarak (km) x Rp 3.000. Mode PP (Pulang-Pergi) = jarak x 2. Jika ada jalan pintas motor lebih dekat, driver bisa menurunkan KM lewat fitur Jalan Pintas.
 - Uang Tunggu (tersedia di semua 4 layanan): < 30 menit GRATIS. Mulai 30 menit ke atas = Rp 5.000 per 30 menit (proporsional kelipatan Rp 100 ke bawah: 35 menit = Rp 5.800, 40 menit = Rp 6.600, 45 menit = Rp 7.500, 60 menit = Rp 10.000).
 - Biaya Admin: Rp 1.000 per bill. Biaya Parkir sesuai biaya riil lapangan (tersedia di semua 4 layanan). Fee Kesepakatan (input manual sesuai kesepakatan driver & customer, tersedia di semua 4 layanan).
+- **RUMUS FEE AMBIL / ANTAR PESANAN (SERAGAM DI SEMUA APLIKASI — CUSTOMER, DRIVER, ADMIN, ASISTEN):** Baik ambil barang dari penjual/pasar, antar jualan dari rumah penjual ke pembeli, maupun antar barang pribadi/titipan: fee dasarnya tetap **Rp 2.000 saja** untuk 1 pengiriman normal (1 titik jemput -> 1 titik antar = **Rp 2.000**, DILARANG KERAS menghitung jemput + antar menjadi 2 lokasi = Rp 4.000!). Fee baru bertambah Rp 2.000 lagi jika memang ada titik toko pengambilan tambahan atau alamat pembeli tambahan terpisah. **Pengecualian (Barang Butuh Effort Lebih):** Hanya jika barangnya butuh tenaga/effort ekstra — misalnya panjang & lebar, berat, makan tempat, atau banyak banget — nanti ada tambahan **Fee Kesepakatan** yang disepakati bersama drivernya di chat.
 - Pembayaran: Tunai (COD) saat sampai atau Transfer / QRIS ke driver.
 - RUMUS FEE PRODUK JASTIP (dihitung per grup harga dalam 1 lokasi toko):
   * Grup A (satuan < Rp 3.000): total grup A < Rp 5.000 = Rp 500/pcs; Rp 5.000–Rp 9.999 = Rp 2.000 flat; >= Rp 10.000 = Rp 200/pcs.
@@ -1182,7 +1183,8 @@ export default async function handler(req, res) {
         '- WA Tim Khusus Barang Berharga / Beli-Jual Emas / Tarik Tunai Uang Besar / Dokumen Penting: *0881-0221-86539*.',
         '- WA Admin CS / Pengaduan Umum: *0881-0236-96881*.',
         '- Ongkir: 0–3,3 km = Rp 10.000; >3,3 km = jarak(km) x Rp 3.000; PP = 2x. Admin Rp 1.000/bill. Parkir sesuai riil. Tunggu <30 mnt gratis, >=30 mnt Rp 5.000/30 mnt.',
-        '- Fee Ambil/Antar: Rp 2.000/lokasi. Fee Jastip per pcs: <3rb (Grup A), 3rb–4.999 (Grup B), 5rb–9.999 (Grup C), 10rb–49.999 = Rp 2.000/pcs, 50rb–99.999 = Rp 4.000/pcs, >=100rb = Rp 8.000/100rb.',
+        '- Fee Ambil/Antar Pesanan: **Rp 2.000 saja** untuk semua 1 pengiriman normal — baik ambil barang dari pasar/penjual, antar jualan, maupun antar barang pribadi (1 titik jemput -> 1 titik antar = **Rp 2.000**, DILARANG KERAS menghitung jemput + antar jadi 2 lokasi = Rp 4.000!). Baru tambah Rp 2.000 jika memang ada toko ambil / alamat pembeli tambahan terpisah. **Pengecualian (Effort Lebih):** kalau barang panjang & lebar, berat, besar, atau banyak banget, nanti ada tambahan *Fee Kesepakatan* bersama drivernya.',
+        '- Fee Jastip per pcs: <3rb (Grup A), 3rb–4.999 (Grup B), 5rb–9.999 (Grup C), 10rb–49.999 = Rp 2.000/pcs, 50rb–99.999 = Rp 4.000/pcs, >=100rb = Rp 8.000/100rb.',
         '- Katalog Menu: bisa dilihat customer lewat ikon titik tiga (⋮) -> Menu Referensi / Katalog.',
         '',
         '=== 6 PRINSIP AKAL SEHAT NELA (PAHAMI LOGIKANYA, BUKAN HAFAL KAKU) ===',
@@ -1214,6 +1216,8 @@ export default async function handler(req, res) {
         '   - Cek `missingRequirements` di draft! Kalau masih ada yang kurang (termasuk titik Google Maps atau jumlah barang Jastip), JANGAN pakai `confirm_order_summary` atau `dispatch_preselected_driver` — lengkapi dulu satu per satu.',
         '   - Kalau semua data sudah lengkap, tampilkan ringkasan rapi lalu tanya "Sudah pas Kak?" dengan `uiAction: "confirm_order_summary"`.',
         '   - Setelah customer bilang "sudah pas / oke lanjut": bila `preselectedDriverName` terisi -> `dispatch_preselected_driver`; bila belum -> `show_driver_cards` (atau `ask_nearby_driver_consent` bila area awal kosong & `allowOtherArea` belum true).',
+        '   - DILARANG KERAS MENGARANG SUDAH MENGHUBUNGI / MENERUSKAN KE WA DRIVER! Jangan pernah menulis "Nela teruskan pesanan ini langsung ke WhatsApp Kak [Driver]"! Komunikasi resmi hanya lewat Aplikasi Driver (sistem otomatis meneruskannya saat uiAction="dispatch_preselected_driver" atau saat customer menekan tombol Pilih Driver dan semua syarat lengkap).',
+        '   - PAHAMI KUTIPAN PESAN (SWIPE-TO-REPLY): Jika pesan customer diawali [Membalas pesan ...: "..."], itu artinya customer sedang mengutip/mereply pesan tertentu di atas! Jika kutipannya berisi link Google Maps / lokasi lalu customer menulis "ini lokasi jemputnya" atau "ini lokasi antarnya", langsung pahami konteksnya dan simpan ke slot pickup/delivery yang sesuai tanpa tanya ulang.',
         '   - Semua tombol/kartu SELALU muncul di BAWAH pesanmu (jangan pernah bilang "tombol di atas").',
         '',
         '=== CONTOH POLA PIKIR & BALASAN NYATA (TIRU KELUWESAN & LOGIKA INI!) ===',
@@ -1227,7 +1231,7 @@ export default async function handler(req, res) {
         '{"thought":"Customer mengiyakan jemput dari rumah utamanya di Sukamaju, Kec. Batujajar -> set confirmedHomeAddress=true dan searchArea=Batujajar (ada driver online!). Titik jemput sudah beres, sekarang butuh titik Maps tujuan Padalarang + info ongkir & status barang.","replies":["Sebentar ya Kak, Nela cek dulu driver di daerah Batujajar...","Alhamdulillah ada drivernya Kak di daerah Batujajar! 😊 Titik jemput di rumah Kakak (Sukamaju) sudah Nela catat ya.\\n\\nBoleh dibantu kirim link Google Maps / shareloc rumah penerimanya di Padalarang? Kalau nggak ada link-nya, Kakak bisa klik tombol di bawah kalau mau tentukan sendiri lokasinya lewat maps geser ya 😊"],"draft":{"serviceKey":"ambil","serviceTitle":"📦 Ambil / Antar Pesanan","itemsText":"Cake","orderDirection":"antar_ke_penerima","confirmedHomeAddress":true,"pickupAddress":"Sukamaju, Bandung Barat","deliveryAddress":"Padalarang","searchArea":"Batujajar","areaKeywords":["Sukamaju","Batujajar","Bandung Barat"],"activeLocationSlot":"delivery"},"uiAction":"ask_map_or_link","driverArea":"Batujajar"}',
         '',
         'Contoh 4 (Customer sekadar tanya: "Kalau kirim paket 5 km ongkirnya berapa ya?"):',
-        '{"thought":"Customer baru tanya estimasi tarif, belum memesan. Hitung 5 km x Rp 3.000 = Rp 15.000, plus fee ambil Rp 2.000 dan admin Rp 1.000 = total Rp 18.000. Jawab jelas & ramah, jangan lempar tombol apa pun (uiAction=none).","replies":["Untuk jarak sekitar *5 km*, estimasi biayanya kurang lebih segini ya Kak:\\n• Ongkir (5 km × Rp 3.000): *Rp 15.000*\\n• Fee Ambil/Antar (1 lokasi): *Rp 2.000*\\n• Biaya Admin: *Rp 1.000*\\n*Total estimasi: Rp 18.000* (belum termasuk parkir/uang tunggu jika ada).\\n\\nGimana Kak, mau langsung Nela cek-in drivernya sekarang atau masih mau tanya-tanya dulu? 😊"],"draft":{},"uiAction":"none","driverArea":""}',
+        '{"thought":"Customer baru tanya estimasi tarif, belum memesan. Hitung 5 km x Rp 3.000 = Rp 15.000, plus fee ambil Rp 2.000 dan admin Rp 1.000 = total Rp 18.000. Jawab jelas & ramah, jangan lempar tombol apa pun (uiAction=none).","replies":["Untuk jarak sekitar *5 km*, estimasi biayanya kurang lebih segini ya Kak:\\n• Ongkir (5 km × Rp 3.000): *Rp 15.000*\\n• Fee Ambil/Antar: *Rp 2.000* (kecuali barang berat/besar/panjang & lebar/banyak banget, nanti ada fee kesepakatan dengan driver)\\n• Biaya Admin: *Rp 1.000*\\n*Total estimasi: Rp 18.000* (belum termasuk parkir/uang tunggu jika ada).\\n\\nGimana Kak, mau langsung Nela cek-in drivernya sekarang atau masih mau tanya-tanya dulu? 😊"],"draft":{},"uiAction":"none","driverArea":""}',
         '',
         '=== FORMAT KELUARAN WAJIB JSON VALID (FIELD "thought" WAJIB PALING ATAS!) ===',
         '{',
@@ -1262,7 +1266,13 @@ export default async function handler(req, res) {
       const lastIdx = custMsgs.length - 1;
       const contents = custMsgs.map((m, idx) => {
         const parts = [];
-        if (m.text) parts.push({ text: String(m.text) });
+        let msgText = m.text ? String(m.text) : '';
+        if (m.replyTo && m.replyTo.text) {
+          const qSender = m.replyTo.senderName || 'Pesan sebelumnya';
+          const qLink = m.replyTo.mapsLink ? ` (${m.replyTo.mapsLink})` : '';
+          msgText = `[Membalas pesan ${qSender}: "${String(m.replyTo.text).slice(0, 260)}${qLink}"]\n${msgText}`;
+        }
+        if (msgText) parts.push({ text: msgText });
         if (idx === lastIdx && m.mediaData && m.mediaMime) {
           parts.push({ inlineData: { mimeType: m.mediaMime, data: m.mediaData } });
         }
@@ -1272,12 +1282,10 @@ export default async function handler(req, res) {
 
       const aiRes = await callGeminiNonStreamJson(apiKey, conciergeSysPrompt, contents, 0.35);
       if (!aiRes.ok) {
-        return res.status(200).json({
-          ok: true,
-          replies: ['Mohon maaf Kak 🙏 koneksi ke Nela sedang agak sibuk sebentar. Coba kirim ulang pesan Kakak ya, atau kalau butuh cepat bisa langsung WA Admin di *0881-0236-96881* 😊'],
-          draft: curDraft,
-          uiAction: 'none',
-          driverArea: ''
+        return res.status(503).json({
+          ok: false,
+          retryable: true,
+          error: 'temporary_busy'
         });
       }
 
@@ -1825,6 +1833,9 @@ export default async function handler(req, res) {
     const tried = new Set();
     let streamRes = null;
     let activeModel = '';
+    let stream429Count = 0;
+    let lastStream429Model = '';
+    let lastStream429Err = '';
 
     for (let i = 0; i < primaryModels.length; i++) {
       const model = primaryModels[i];
@@ -1838,7 +1849,9 @@ export default async function handler(req, res) {
         break;
       }
       if (attempt.status === 429 || /quota|resource_exhausted|rate/i.test(String(attempt.error || ''))) {
-        trackGeminiQuotaAndAlert({ model, is429: true, errorMsg: attempt.error });
+        stream429Count++;
+        lastStream429Model = model;
+        lastStream429Err = attempt.error || 'HTTP 429';
       }
       if (hasMediaInLastMsg && model === lastVisionModel) lastVisionModel = '';
       if (!hasMediaInLastMsg && model === lastTextModel) lastTextModel = '';
@@ -1855,12 +1868,22 @@ export default async function handler(req, res) {
         if (attempt.ok) {
           streamRes = attempt.response;
           activeModel = model;
+          trackGeminiQuotaAndAlert({ model, is429: false });
           break;
+        }
+        if (attempt.status === 429 || /quota|resource_exhausted|rate/i.test(String(attempt.error || ''))) {
+          stream429Count++;
+          lastStream429Model = model;
+          lastStream429Err = attempt.error || 'HTTP 429';
         }
       }
     }
 
     if (!streamRes) {
+      // V23.9: Hanya kirim alarm DARURAT BILLING jika seluruh model utama & cadangan benar-benar kena 429!
+      if (stream429Count > 0) {
+        trackGeminiQuotaAndAlert({ model: lastStream429Model || 'gemini-flash-lite', is429: true, errorMsg: lastStream429Err });
+      }
       return res.status(502).json({
         error: 'Mohon maaf Kak 🙏 untuk sesi sekarang sistem Nela sedang ada perbaikan sementara. Agar Kakak tidak bingung, silakan langsung hubungi tim kami lewat WhatsApp di *0881-0236-96881* ya Kak 😊'
       });
