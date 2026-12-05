@@ -832,8 +832,8 @@ async function trackGeminiQuotaAndAlert({ model = '', is429 = false, errorMsg = 
     const cur = (usageData && typeof usageData === 'object') ? usageData : {};
     const nextCount = (parseInt(cur.count || 0, 10) || 0) + (is429 ? 0 : 1);
     const next429 = (parseInt(cur.count429 || 0, 10) || 0) + (is429 ? 1 : 0);
-    const warn70Threshold = parseInt((cfgData && cfgData.dailyQuotaWarn70) || 700, 10) || 700;
-    const warn90Threshold = parseInt((cfgData && cfgData.dailyQuotaWarn90) || 900, 10) || 900;
+    const warn70Threshold = parseInt((cfgData && cfgData.dailyQuotaWarn70) || 350, 10) || 350;
+    const warn90Threshold = parseInt((cfgData && cfgData.dailyQuotaWarn90) || 450, 10) || 450;
     const ntfyTopic = (cfgData && cfgData.ntfyTopic) || DEFAULT_NTFY_TOPIC;
 
     let alertTitle = '';
@@ -893,7 +893,12 @@ async function trackGeminiQuotaAndAlert({ model = '', is429 = false, errorMsg = 
 }
 
 async function callGeminiNonStreamJson(apiKey, systemInstruction, contents, temp = 0.45) {
-  const models = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
+  // V23.6: Prioritaskan model Flash Lite (jatah gratis 500 req/hari) di urutan pertama agar kuota 25x lebih awet!
+  const models = ['gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash'];
+  let last429Model = '';
+  let last429Msg = '';
+  let count429ThisCall = 0;
+
   for (const model of models) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
@@ -933,7 +938,9 @@ async function callGeminiNonStreamJson(apiKey, systemInstruction, contents, temp
       clearTimeout(timer);
       if (gRes.status === 429) {
         const errJson = await gRes.json().catch(() => ({}));
-        trackGeminiQuotaAndAlert({ model, is429: true, errorMsg: errJson.error?.message || 'HTTP 429' });
+        count429ThisCall++;
+        last429Model = model;
+        last429Msg = errJson.error?.message || 'HTTP 429';
         continue;
       }
       if (!gRes.ok) continue;
@@ -941,12 +948,17 @@ async function callGeminiNonStreamJson(apiKey, systemInstruction, contents, temp
       const parts = data?.candidates?.[0]?.content?.parts || [];
       const text = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('').trim();
       if (text) {
+        // Sukses lewat model utama/cadangan -> catat hitungan normal tanpa memicu alarm darurat palsu
         trackGeminiQuotaAndAlert({ model, is429: false });
         return { ok: true, text, model };
       }
     } catch (e) {
       clearTimeout(timer);
     }
+  }
+  // Hanya kirim notifikasi DARURAT BILLING jika seluruh model utama & cadangan benar-benar kena 429!
+  if (count429ThisCall > 0) {
+    trackGeminiQuotaAndAlert({ model: last429Model || 'gemini-flash-lite', is429: true, errorMsg: last429Msg });
   }
   return { ok: false, text: '', model: '' };
 }
@@ -1193,8 +1205,10 @@ export default async function handler(req, res) {
         '   - KASUS B — JIKA CUSTOMER SUDAH MENYETUJUI DRIVER DARI DAERAH TERDEKAT / DAERAH LAIN (misal "iya boleh cariin yang terdekat", "boleh dari Batujajar"): set draft.allowOtherArea = true! Lalu lanjut lengkapi data pesanan (atau tampilkan kartu driver dengan uiAction: "show_driver_cards" jika data sudah lengkap atau customer ingin pilih driver dulu).',
         '   - KASUS C — JIKA DI DAERAH TERSEBUT MEMANG ADA DRIVER ONLINE: kabari hangat bahwa ada driver online di area tersebut, lalu lanjut tanyakan rincian pesanan yang masih kurang (atau tampilkan kartu driver jika customer bertanya "siapa driver online?" / data sudah siap). Saat cek driver untuk pertama kali, pakai 2 bubble terpisah ("Sebentar ya Kak, Nela cek dulu..." lalu "Alhamdulillah ada nih drivernya Kak di [Daerah]!...").',
         '5. ATURAN LOKASI PENGIRIMAN / JEMPUT YANG WAJIB PUNYA TITIK MAPS (2 SLOT: PICKUP & DELIVERY):',
-        '   - JANGAN PERNAH memunculkan tombol "confirm_home_address" tanpa menulis kalimat tanya eksplisit di teks! Jika memakai uiAction: "confirm_home_address", WAJIB tulis di teks: "Ini mau dikirim/dijemput ke rumah Kakak yang di [Alamat Rumah Utama]? Coba dicek dulu ya Kak, benar ini lokasinya? 😊".',
-        '   - ALAMAT KETIKAN TEKS BIASA (misal "Jl. Muara Takus Raya Blok S No 23") BELUM PUNYA TITIK GOOGLE MAPS! Simpan teksnya di pickupAddress/deliveryAddress sebagai patokan, TAPI JANGAN langsung masuk ke "confirm_order_summary"! Minta dulu titik lokasinya secara ramah: tanyakan apakah itu lokasi saat ini (uiAction: "ask_current_gps") atau minta tandai di peta / tempel link Maps (uiAction: "ask_map_or_link") agar driver bisa buka rute dan estimasi ongkir!',
+        '   - KONFIRMASI ALAMAT RUMAH NATURAL (JANGAN LANGSUNG KELUARKAN TOMBOL DI PERTANYAAN PERTAMA!): Jika customer punya Alamat Rumah Utama tersimpan, TANYA DULU lewat teks biasa dengan uiAction: "none" (misal: "Ini titik jemputnya dari rumah Kakak yang di [Alamat Rumah Utama], betul Kak?" atau "Ini dikirim ke rumah Kakak yang di [Alamat Rumah Utama], betul?") dan TUNGGU jawaban customer!',
+        '   - Jika customer menjawab mengiyakan ("iya betul / di situ / sama kayak biasanya") -> set draft.confirmedHomeAddress = true dan lanjut ke langkah berikutnya tanpa tombol alamat rumah! Jika customer bilang "bukan, ambil/kirim di tempat lain" -> barulah minta titik lokasi baru (uiAction: "ask_map_or_link"). Hanya pakai uiAction: "confirm_home_address" jika customer sendiri minta lihat/cek ulang peta rumahnya.',
+        '   - ALAMAT KETIKAN TEKS BIASA (misal "Jl. Muara Takus Raya Blok S No 23") BELUM PUNYA TITIK GOOGLE MAPS! Simpan teksnya di pickupAddress/deliveryAddress sebagai patokan, TAPI JANGAN langsung masuk ke "confirm_order_summary"! Minta dulu titik lokasinya secara ramah: tanyakan apakah itu lokasi saat ini (uiAction: "ask_current_gps") atau minta link Maps / peta geser (uiAction: "ask_map_or_link") agar driver bisa buka rute dan estimasi ongkir!',
+        '   - WAJIB KETERANGAN PETA GESER SAAT uiAction="ask_map_or_link": Selain meminta tempel link Google Maps atau shareloc, WAJIB tambahkan keterangan ramah di teks: "atau kalau nggak ada link-nya, Kakak bisa klik tombol di bawah kalau mau tentukan sendiri lewat maps geser ya 😊".',
         '   - Jika customer BELUM punya Alamat Rumah Utama dan belum bilang apakah lokasi saat ini atau lokasi lain: tanya dulu natural tanpa tombol shareloc.',
         '   - Jika EVENT BARU SAJA TERJADI customer kirim lokasi baru (dan belum tersimpan sebagai Rumah Utama): sebutkan alamat lengkapnya (Jalan, Desa, Kecamatan, Kabupaten) lalu tanyakan apakah mau disimpan sebagai Rumah Utama dengan uiAction: "ask_save_home".',
         '   - Untuk OJEK dan AMBIL/ANTAR PESANAN: WAJIB kumpulkan 2 titik lokasi terpisah! Set draft.activeLocationSlot = "pickup" saat sedang meminta Titik Jemput / Lokasi Ambil, dan set draft.activeLocationSlot = "delivery" saat sedang meminta Titik Tujuan / Lokasi Pengiriman! Untuk JASTIP, cukup 1 titik utama yaitu lokasi pengiriman (activeLocationSlot = "delivery") + daerah/nama tempat belanja.',
@@ -1224,6 +1238,7 @@ export default async function handler(req, res) {
         '    "areaKeywords": ["kata kunci jalan/komplek", "desa/kelurahan", "kecamatan", "kota"],',
         '    "allowOtherArea": false,',
         '    "activeLocationSlot": "delivery | pickup",',
+        '    "confirmedHomeAddress": false,',
         '    "pickupAddress": "alamat/patokan jemput atau ambil jika ada",',
         '    "deliveryAddress": "alamat/patokan pengiriman atau tujuan jika ada",',
         '    "orderDirection": "ambil_toko | antar_ke_penerima | titip_kirim | ",',
@@ -1293,6 +1308,15 @@ export default async function handler(req, res) {
           rawReplies.push(
             `Mohon maaf Kak 🙏 setelah Nela cek, untuk daerah *${areaLabel}* saat ini belum ada driver kami yang sedang online/standby. Driver kami yang sedang online sekarang ada di area *${availAreas}*.\n\nApakah Kakak mau Nela lihatkan driver terdekat dari area *${availAreas}* tersebut (ongkir menyesuaikan jarak), atau mau tanya Admin dulu? 😊`
           );
+        }
+      }
+
+      // V23.6 HARD GUARD: Jika uiAction = ask_map_or_link, pastikan teks Nela selalu memberi tahu bisa klik tombol di bawah untuk maps geser!
+      if (finalUiAction === 'ask_map_or_link' && rawReplies.length > 0) {
+        const lastIdxR = rawReplies.length - 1;
+        const lastTxt = String(rawReplies[lastIdxR] || '');
+        if (!/(tombol di bawah|peta geser|maps geser|geser pin)/i.test(lastTxt)) {
+          rawReplies[lastIdxR] = lastTxt + '\n\nKalau nggak ada link-nya, Kakak bisa klik tombol di bawah kalau mau tentukan sendiri lokasinya melalui maps geser ya 😊';
         }
       }
 
