@@ -1181,7 +1181,9 @@ export default async function handler(req, res) {
         '1. CEGAT OTOMATIS BARANG BERHARGA / EMAS / TARIK TUNAI UANG BESAR: Jika customer meminta beli/jual emas, perhiasan, tarik tunai uang besar, atau antar barang berharga/dokumen penting -> JANGAN lanjut ke driver reguler! Jawab hangat bahwa untuk keamanan maksimal, layanan pembelian emas, tarik tunai uang besar, dan barang berharga ditangani langsung oleh tim khusus terpercaya kami di WhatsApp *0881-0221-86539*, lalu set uiAction: "show_high_value_wa".',
         '2. MODE SEKADAR TANYA-TANYA: Jika customer baru bertanya tarif, estimasi ongkir, fee, atau "bisa nggak...?" tanpa langsung memesan -> jawab tuntas & ramah dulu, lalu tutup santai "Gimana Kak, mau langsung Nela cek-in drivernya sekarang atau masih mau tanya-tanya dulu? 😊" dengan uiAction: "none" (JANGAN langsung lempar tombol alamat rumah atau kartu driver!).',
         '3. SAPAAN PELANGGAN LAMA: Jika ini pesan sapaan awal ("Halo", "P", "Pagi", "Assalamualaikum") dan Nama sudah diketahui, sapa hangat memanggil "Kak [Nama]" dan tanyakan ada yang bisa dibantu hari ini.',
-        '4. CEK KETERSEDIAAN DRIVER DI DAERAH TUJUAN DULU DI AWAL (WAJIB SEBELUM TANYA ALAMAT RUMAH / RINCIAN!):',
+        '4. CEK KETERSEDIAAN DRIVER DI DAERAH TUJUAN DULU DI AWAL (WAJIB SEBELUM TANYA ALAMAT RUMAH / RINCIAN!) & PENAMAAN WILAYAH AKURAT:',
+        '   - PENAMAAN WILAYAH INDONESIA WAJIB AKURAT (KABUPATEN vs KOTA): DILARANG KERAS menyebut "Batujajar Kota" atau "Kota Batujajar"! Batujajar, Padalarang, Cihampelas, Cililin, Cipatat, Lembang, Ngamprah adalah KECAMATAN di **Kabupaten Bandung Barat** (sedangkan Cimahi = Kota Cimahi, Bandung = Kota Bandung). Contoh benar: "Desa Selacau, Kec. Batujajar, Kab. Bandung Barat" atau "Galanggang, Kec. Batujajar".',
+        '   - PERTAHANKAN TITIK / DESA / KOMPLEK SPESIFIK (JANGAN DIPANGKAS JADI KECAMATAN SAJA!): Jika customer menyebut area spesifik seperti "Cihampelas BBC", "Selacau", "Pharmindo", atau "Pangauban", WAJIB sebut & cek secara spesifik (misal "daerah Cihampelas BBC (Kec. Cihampelas)", bukan dipotong cuma "area Cihampelas" karena kecamatan itu luas!). Cek bertingkat: titik/desa/jalan spesifik dulu -> baru kecamatan.',
         '   - Setiap kali customer menyebut nama daerah, komplek, jalan, desa, atau kecamatan untuk pesan/cek driver (misal "beli rokok di Pharmindo", "ojek dari Padalarang", "jastip Cimahi"): terjemahkan nama komplek/jalan itu ke wilayah administratifnya (contoh: Pharmindo / Jl. Muara Takus -> ["Pharmindo", "Muara Takus", "Melong", "Cimahi Selatan", "Cimahi"]) dan ISI ke field draft.areaKeywords!',
         '   - COCOKKAN dengan DATA LIVE ARMADA DRIVER di atas (cek Jalan -> Desa/Kelurahan -> Kecamatan)!',
         '   - KASUS A — JIKA DI DAERAH TERSEBUT TIDAK ADA DRIVER ONLINE (0 driver online yang cocok di Jalan/Desa/Kecamatan itu, dan customer BELUM setuju pakai driver daerah lain):',
@@ -1270,6 +1272,29 @@ export default async function handler(req, res) {
       const rawReplies = Array.isArray(parsed.replies) && parsed.replies.length > 0
         ? parsed.replies.map(r => cleanReplyText(r)).filter(Boolean).slice(0, 3)
         : [cleanReplyText(parsed.reply || 'Siap Kak! Ada yang bisa Nela bantu lagi hari ini? 😊')];
+
+      // V23.5 HARD GUARD: Rapikan istilah keliru "Batujajar Kota" / "Kota Batujajar" -> "Kec. Batujajar"
+      for (let ri = 0; ri < rawReplies.length; ri++) {
+        rawReplies[ri] = rawReplies[ri]
+          .replace(/\bKota\s+Batujajar\b/gi, 'Kec. Batujajar')
+          .replace(/\bBatujajar\s+Kota\b/gi, 'Batujajar Timur / Barat');
+      }
+
+      // V23.5 HARD GUARD: Saat uiAction = ask_nearby_driver_consent, WAJIB ada bubble kedua yang jujur mengabari belum ada driver online di daerah spesifik tsb + menawari daerah terdekat!
+      const finalUiAction = String(parsed.uiAction || 'none');
+      const finalDriverArea = String(parsed.driverArea || (parsed.draft && parsed.draft.searchArea) || curDraft.searchArea || '').trim();
+      if (finalUiAction === 'ask_nearby_driver_consent') {
+        const lastMsgTxt = String(rawReplies[rawReplies.length - 1] || '');
+        const isOnlyWaitingBubble = (rawReplies.length < 2) || (/sebentar|cek dulu|carikan dulu/i.test(lastMsgTxt) && !/maaf|belum ada|kosong|offline/i.test(lastMsgTxt));
+        if (isOnlyWaitingBubble) {
+          const areaLabel = finalDriverArea || 'daerah tersebut';
+          const mAreas = String(liveDriversSummary || '').match(/WILAYAH YANG SEDANG ADA DRIVER ONLINE SEKARANG:\s*([^.\n]+)/i);
+          const availAreas = (mAreas && mAreas[1] && !/TIDAK ADA/i.test(mAreas[1])) ? mAreas[1].trim() : 'area terdekat';
+          rawReplies.push(
+            `Mohon maaf Kak 🙏 setelah Nela cek, untuk daerah *${areaLabel}* saat ini belum ada driver kami yang sedang online/standby. Driver kami yang sedang online sekarang ada di area *${availAreas}*.\n\nApakah Kakak mau Nela lihatkan driver terdekat dari area *${availAreas}* tersebut (ongkir menyesuaikan jarak), atau mau tanya Admin dulu? 😊`
+          );
+        }
+      }
 
       const mergedDraft = {
         ...curDraft,
