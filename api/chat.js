@@ -928,6 +928,61 @@ async function callGeminiNonStreamJson(apiKey, systemInstruction, contents, temp
   return { ok: false, text: '', model: '' };
 }
 
+/* ==================== V23.3: NOTIFIKASI GRUP WA DRIVER VIA FONNTE ==================== */
+async function sendFonnteMessageServer(targetId, messageText) {
+  const token = String(process.env.FONNTE_TOKEN || '').trim();
+  const target = String(targetId || process.env.FONNTE_GROUP_ID || '').trim();
+  if (!token) {
+    return { ok: false, error: 'FONNTE_TOKEN belum dipasang di Environment Variables Vercel (nextlevel-asisten).' };
+  }
+  if (!target) {
+    return { ok: false, error: 'FONNTE_GROUP_ID belum dipasang di Environment Variables Vercel (nextlevel-asisten).' };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const formBody = new URLSearchParams();
+    formBody.append('target', target);
+    formBody.append('message', String(messageText || '').trim());
+    const resp = await fetch('https://api.fonnte.com/send', {
+      method: 'POST',
+      headers: {
+        Authorization: token,
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: formBody.toString(),
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || data.status === false) {
+      return { ok: false, error: data.reason || data.detail || `Fonnte HTTP ${resp.status}`, raw: data };
+    }
+    return { ok: true, raw: data };
+  } catch (err) {
+    clearTimeout(timer);
+    return { ok: false, error: err.name === 'AbortError' ? 'Timeout koneksi ke Fonnte' : err.message };
+  }
+}
+
+async function trackFonnteMonthlyUsage() {
+  try {
+    const todayIso = getTodayIsoWib();
+    const monthKey = todayIso.slice(0, 7); // YYYY-MM
+    const cur = await fbGet(`nela_assistant/wa_usage/${monthKey}`, 1500);
+    const nextCount = (parseInt((cur && cur.count) || 0, 10) || 0) + 1;
+    await fbPatch(`nela_assistant/wa_usage/${monthKey}`, {
+      month: monthKey,
+      count: nextCount,
+      lastDate: todayIso,
+      updatedAt: Date.now()
+    });
+    return nextCount;
+  } catch (e) {
+    return 0;
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Credentials', true);
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -942,6 +997,103 @@ export default async function handler(req, res) {
 
   const body = req.body || {};
   const action = body.action || 'chat';
+
+  // ==================== V23.3: KIRIM NOTIFIKASI ORDER KE GRUP WA DRIVER (FONNTE) ====================
+  if (action === 'send_wa_group') {
+    try {
+      const eventType = String(body.eventType || 'new_order').trim();
+      const groupId = String(process.env.FONNTE_GROUP_ID || '').trim();
+
+      // A. MODE TES DARI APLIKASI ADMIN
+      if (eventType === 'test') {
+        const pinOk = String(body.adminPin || '').trim() === '7788';
+        const ownerOk = body.password ? verifyOwnerPassword(body.password).ok : false;
+        if (!pinOk && !ownerOk) {
+          return res.status(401).json({ ok: false, error: 'Akses tes ditolak (PIN Admin tidak cocok).' });
+        }
+        const nowWib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+        const jamWib = `${String(nowWib.getUTCHours()).padStart(2, '0')}:${String(nowWib.getUTCMinutes()).padStart(2, '0')} WIB`;
+        const testMsg = [
+          '✅ *TES NOTIFIKASI GRUP WA NEXT LEVEL*',
+          '',
+          `Bot Fonnte berhasil terhubung ke server Vercel (${jamWib}).`,
+          'Mulai sekarang setiap ada order baru / antrean untuk driver akan otomatis masuk ke grup ini secara real-time!',
+          '',
+          '👉 Buka Aplikasi Driver:',
+          'https://nextlevel-driver.vercel.app/?page=pesanan-menu'
+        ].join('\n');
+        const sendRes = await sendFonnteMessageServer(groupId, testMsg);
+        if (!sendRes.ok) {
+          return res.status(200).json({ ok: false, error: sendRes.error });
+        }
+        const monthCnt = await trackFonnteMonthlyUsage();
+        return res.status(200).json({ ok: true, monthCount: monthCnt, message: 'Pesan tes berhasil dikirim ke Grup WA Driver!' });
+      }
+
+      // B. MODE ORDER BARU / ANTREAN / PENGALIHAN DRIVER (VERIFIKASI KE FIREBASE — ANTI SPAM & ANTI DUPLIKAT!)
+      const cleanOrderId = String(body.orderId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!cleanOrderId) {
+        return res.status(400).json({ ok: false, error: 'Order ID kosong.' });
+      }
+      const ord = await fbGet(`chat_orders_v2/${encodeURIComponent(cleanOrderId)}`, 2500);
+      if (!ord || typeof ord !== 'object') {
+        return res.status(404).json({ ok: false, error: 'Order tidak ditemukan di Firebase.' });
+      }
+      if (ord.status !== 'antrean') {
+        return res.status(200).json({ ok: true, skipped: true, reason: 'Order sudah tidak dalam status antrean.' });
+      }
+
+      const targetDrvNrp = String(ord.targetDriverNrp || body.driverNrp || '').trim();
+      const targetDrvName = String(ord.targetDriverName || body.driverName || 'Mitra Driver').trim();
+      const dedupKey = `${targetDrvNrp}_${ord.requestedAt || ord.createdAt || ''}`;
+      if (ord.waNotifSentKey && ord.waNotifSentKey === dedupKey) {
+        return res.status(200).json({ ok: true, skipped: true, reason: 'Notif WA untuk driver ini sudah terkirim.' });
+      }
+
+      const isQueue = (eventType === 'queue_order') || (ord.requestStatus === 'queued');
+      const isSwitch = (eventType === 'switch_driver');
+      const qNum = parseInt(body.queueNum || 0, 10) || 1;
+      const serviceLabel = String(ord.service || body.service || 'Layanan NEXT LEVEL').trim();
+      const areaLabel = String(ord.pickupArea || body.area || 'Batujajar').trim();
+      const jamOrder = String(ord.time || '').trim();
+
+      const headerLine = isSwitch
+        ? '🔄 *PENGALIHAN ORDER NEXT LEVEL*'
+        : (isQueue ? `🟠 *ANTREAN #${qNum} NEXT LEVEL*` : '🛵 *ORDER MASUK NEXT LEVEL!*');
+
+      // PRIVASI 100% AMAN: Tidak pernah mencantumkan nomor WA, alamat lengkap rumah, atau link Maps customer di Grup WA!
+      const msgLines = [
+        headerLine,
+        '',
+        `🎯 *Driver Dipilih:* ${targetDrvName}${targetDrvNrp ? ` (NRP ${targetDrvNrp})` : ''}`,
+        `📋 *Layanan:* ${serviceLabel}`,
+        `📍 *Wilayah:* ${areaLabel}`,
+        jamOrder ? `⏰ *Waktu:* ${jamOrder} WIB` : '',
+        '',
+        '👉 *Segera buka Aplikasi Driver untuk Terima & Chat Customer:*',
+        'https://nextlevel-driver.vercel.app/?page=pesanan-menu',
+        '',
+        '_Info lengkap & chat customer ada di dalam Aplikasi Driver._'
+      ].filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''));
+
+      const sendRes = await sendFonnteMessageServer(groupId, msgLines.join('\n'));
+      if (!sendRes.ok) {
+        return res.status(200).json({ ok: false, error: sendRes.error });
+      }
+
+      await Promise.all([
+        fbPatch(`chat_orders_v2/${encodeURIComponent(cleanOrderId)}`, {
+          waNotifSentKey: dedupKey,
+          waNotifSentAt: Date.now()
+        }).catch(() => null),
+        trackFonnteMonthlyUsage()
+      ]);
+
+      return res.status(200).json({ ok: true, sent: true });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: 'Gagal mengirim notif Grup WA: ' + err.message });
+    }
+  }
 
   // ==================== V23: OTAK GEMINI PENUH UNTUK CHAT CUSTOMER (NATURAL SEPERTI MANUSIA / META AI) ====================
   if (action === 'concierge_chat') {
