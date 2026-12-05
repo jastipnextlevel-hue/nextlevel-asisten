@@ -8,8 +8,9 @@ let cachedOwnerData = { promptText: '', learnedSops: null, liveDriversSummary: '
 const GHOST_DRIVER_TIMEOUT_MS = 8 * 60 * 60 * 1000;
 
 function summarizeLiveDrivers(standbyMap, driversMap = null) {
-  const now = Date.now();
   const byArea = {};
+  const onlineAreaSet = new Set();
+  const detailedOnlineLines = [];
   let totalFree = 0, totalBusy = 0, totalOff = 0;
 
   const mergedKeys = new Set([
@@ -24,29 +25,43 @@ function summarizeLiveDrivers(standbyMap, driversMap = null) {
     const name = String(sb.driverName || dr.driver || (dr.ktpData && dr.ktpData.nama) || '').trim();
     if (!name) return;
 
-    const lastTs = parseInt(sb.lastActiveAt || sb.updatedAt || dr.updatedAt || 0, 10);
     const isOnline = (sb.isOnline === true) || (sb.isOnline === undefined && dr.isOnline === true);
-    const isBusy = isOnline && (sb.availabilityStatus === 'busy');
+    const isBusy = isOnline && (sb.availabilityStatus === 'busy' || dr.availabilityStatus === 'busy');
     const statusKey = !isOnline ? 'off' : (isBusy ? 'busy' : 'free');
 
     if (statusKey === 'free') totalFree++;
     else if (statusKey === 'busy') totalBusy++;
     else totalOff++;
 
-    const locsRaw = sb.locations ? Object.values(sb.locations) : (Array.isArray(dr.standbyLocations) ? dr.standbyLocations : []);
+    const locsRaw = sb.locations
+      ? Object.values(sb.locations).filter(Boolean)
+      : (Array.isArray(dr.standbyLocations) ? dr.standbyLocations.filter(Boolean) : []);
+
     const kecList = [];
+    const locDetails = [];
     locsRaw.forEach((l) => {
       const k = String((l && l.kecamatan) || '').trim();
+      const d = String((l && l.desa) || '').trim();
+      const j = String((l && l.jalan) || '').trim();
+      const kt = String((l && l.kota) || '').trim();
       if (k && !kecList.some((x) => x.toLowerCase() === k.toLowerCase())) kecList.push(k);
+      const parts = [j ? 'Jl. ' + j : '', d ? 'Desa/Kel. ' + d : '', k ? 'Kec. ' + k : '', kt].filter(Boolean);
+      if (parts.length) locDetails.push(parts.join(', '));
     });
     if (kecList.length === 0) {
       const fbKec = String(dr.currentArea || (dr.ktpData && dr.ktpData.kecamatan) || 'Batujajar').trim();
       if (fbKec) kecList.push(fbKec);
+      if (locDetails.length === 0 && fbKec) locDetails.push('Area ' + fbKec);
     }
 
     const labelWithInfo = isBusy
       ? `${name} (Sedang Handle${sb.busySinceTime ? ' sejak ' + sb.busySinceTime : ''}, bisa antre)`
       : name;
+
+    if (isOnline) {
+      kecList.forEach((k) => onlineAreaSet.add(k));
+      detailedOnlineLines.push(`  * ${labelWithInfo} [${isBusy ? 'HANDLE' : 'FREE'}] -> Standby: ${locDetails.join(' | ')}`);
+    }
 
     kecList.forEach((kec) => {
       const normKey = kec.toLowerCase();
@@ -66,8 +81,15 @@ function summarizeLiveDrivers(standbyMap, driversMap = null) {
   if (totalFree + totalBusy + totalOff === 0) {
     return 'Belum ada data driver aktif saat ini.';
   }
-  return `Ringkasan Armada Live: ${totalFree} Online Free, ${totalBusy} Sedang Handle, ${totalOff} Offline.
-${areaLines.join('\n')}`;
+  const onlineAreasStr = onlineAreaSet.size > 0 ? Array.from(onlineAreaSet).join(', ') : '(TIDAK ADA DRIVER ONLINE SAAT INI)';
+  return [
+    `Ringkasan Armada Live: ${totalFree} Online Free, ${totalBusy} Sedang Handle, ${totalOff} Offline.`,
+    `WILAYAH YANG SEDANG ADA DRIVER ONLINE SEKARANG: ${onlineAreasStr}.`,
+    `DETAIL LOKASI STANDBY DRIVER ONLINE (JALAN / DESA / KECAMATAN):`,
+    detailedOnlineLines.length > 0 ? detailedOnlineLines.join('\n') : '  (Belum ada driver online saat ini)',
+    `RINGKASAN PER KECAMATAN:`,
+    areaLines.join('\n')
+  ].join('\n');
 }
 
 async function fetchLiveDriverFinanceSummary(nrp) {
@@ -399,7 +421,7 @@ GAYA JAWAB WAJIB (PAHAM TOTAL, TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
   2) **Ojek Panggilan:** Antar-jemput aman & nyaman ke mana saja, mendukung Sekali Jalan (1x) atau Pulang-Pergi / PP (2x).
   3) **Ambil / Antar Pesanan atau Jualanmu (Sudah Dibayar, Tinggal Ambil):** Bisa pilih arah: ambil pesanan lunas di 1 atau banyak toko, ATAU antarkan jualan ke 1 atau banyak alamat pembeli -> fee flat hemat Rp 2.000/lokasi.
   4) **Jasa Khusus / Orderan Custom:** Temenin di RS, antre obat, gedor kos kesiangan, antar hewan peliharaan, atau request khusus lainnya (privasi terjaga).
-- Barang Berharga / Risiko Tinggi (Emas, Perhiasan, Dokumen Penting, Tarik Tunai ATM): Wajib lewat WA Admin Khusus (0889-7132-0461) agar ditangani Driver Khusus.
+- Barang Berharga / Risiko Tinggi (Pembelian & Jual Emas, Perhiasan, Dokumen Penting, Tarik Tunai Uang Besar): Wajib langsung ke WA Tim Khusus Terpercaya di 0881-0221-86539 (https://wa.me/62881022186539) agar ditangani langsung oleh tim terpercaya kami.
 
 2. KONTAK & LINK RESMI EKOSISTEM NEXT LEVEL:
 - Aplikasi Customer: https://nextlevel-customer.vercel.app/
@@ -407,7 +429,8 @@ GAYA JAWAB WAJIB (PAHAM TOTAL, TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
 - Aplikasi Admin (khusus tim Admin): https://nextlevel-admin-gamma.vercel.app/
 - Asisten Nela: https://nextlevel-asisten.vercel.app/
 - Panduan Customer: https://referensi-customer.vercel.app
-- WA Admin Utama / Barang Berharga / Emas / Tarik Tunai / Lapor Bill & Keuangan / SOS Driver: 0889-7132-0461
+- WA Tim Khusus Barang Berharga / Beli-Jual Emas / Tarik Tunai Uang Besar: 0881-0221-86539
+- WA Admin Keuangan / Setoran Driver / Lapor Bill / SOS Driver: 0889-7132-0461
 - WA CS / Keluhan / Bantuan Cepat / Shareloc Cadangan: 0881-0236-96881
 
 3. RUMUS TARIF ONGKIR, UANG TUNGGU, ADMIN & FEE PRODUK:
@@ -809,8 +832,8 @@ async function trackGeminiQuotaAndAlert({ model = '', is429 = false, errorMsg = 
     const cur = (usageData && typeof usageData === 'object') ? usageData : {};
     const nextCount = (parseInt(cur.count || 0, 10) || 0) + (is429 ? 0 : 1);
     const next429 = (parseInt(cur.count429 || 0, 10) || 0) + (is429 ? 1 : 0);
-    const warn70Threshold = parseInt((cfgData && cfgData.dailyQuotaWarn70) || 700, 10) || 700;
-    const warn90Threshold = parseInt((cfgData && cfgData.dailyQuotaWarn90) || 900, 10) || 900;
+    const warn70Threshold = parseInt((cfgData && cfgData.dailyQuotaWarn70) || 350, 10) || 350;
+    const warn90Threshold = parseInt((cfgData && cfgData.dailyQuotaWarn90) || 450, 10) || 450;
     const ntfyTopic = (cfgData && cfgData.ntfyTopic) || DEFAULT_NTFY_TOPIC;
 
     let alertTitle = '';
@@ -870,7 +893,12 @@ async function trackGeminiQuotaAndAlert({ model = '', is429 = false, errorMsg = 
 }
 
 async function callGeminiNonStreamJson(apiKey, systemInstruction, contents, temp = 0.45) {
-  const models = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
+  // V23.6: Prioritaskan model Flash Lite (jatah gratis 500 req/hari) di urutan pertama agar kuota 25x lebih awet!
+  const models = ['gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash'];
+  let last429Model = '';
+  let last429Msg = '';
+  let count429ThisCall = 0;
+
   for (const model of models) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
@@ -910,7 +938,9 @@ async function callGeminiNonStreamJson(apiKey, systemInstruction, contents, temp
       clearTimeout(timer);
       if (gRes.status === 429) {
         const errJson = await gRes.json().catch(() => ({}));
-        trackGeminiQuotaAndAlert({ model, is429: true, errorMsg: errJson.error?.message || 'HTTP 429' });
+        count429ThisCall++;
+        last429Model = model;
+        last429Msg = errJson.error?.message || 'HTTP 429';
         continue;
       }
       if (!gRes.ok) continue;
@@ -918,6 +948,7 @@ async function callGeminiNonStreamJson(apiKey, systemInstruction, contents, temp
       const parts = data?.candidates?.[0]?.content?.parts || [];
       const text = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join('').trim();
       if (text) {
+        // Sukses lewat model utama/cadangan -> catat hitungan normal tanpa memicu alarm darurat palsu
         trackGeminiQuotaAndAlert({ model, is429: false });
         return { ok: true, text, model };
       }
@@ -925,7 +956,66 @@ async function callGeminiNonStreamJson(apiKey, systemInstruction, contents, temp
       clearTimeout(timer);
     }
   }
+  // Hanya kirim notifikasi DARURAT BILLING jika seluruh model utama & cadangan benar-benar kena 429!
+  if (count429ThisCall > 0) {
+    trackGeminiQuotaAndAlert({ model: last429Model || 'gemini-flash-lite', is429: true, errorMsg: last429Msg });
+  }
   return { ok: false, text: '', model: '' };
+}
+
+/* ==================== V23.3: NOTIFIKASI GRUP WA DRIVER VIA FONNTE ==================== */
+async function sendFonnteMessageServer(targetId, messageText) {
+  const token = String(process.env.FONNTE_TOKEN || '').trim();
+  const target = String(targetId || process.env.FONNTE_GROUP_ID || '').trim();
+  if (!token) {
+    return { ok: false, error: 'FONNTE_TOKEN belum dipasang di Environment Variables Vercel (nextlevel-asisten).' };
+  }
+  if (!target) {
+    return { ok: false, error: 'FONNTE_GROUP_ID belum dipasang di Environment Variables Vercel (nextlevel-asisten).' };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const formBody = new URLSearchParams();
+    formBody.append('target', target);
+    formBody.append('message', String(messageText || '').trim());
+    const resp = await fetch('https://api.fonnte.com/send', {
+      method: 'POST',
+      headers: {
+        Authorization: token,
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: formBody.toString(),
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || data.status === false) {
+      return { ok: false, error: data.reason || data.detail || `Fonnte HTTP ${resp.status}`, raw: data };
+    }
+    return { ok: true, raw: data };
+  } catch (err) {
+    clearTimeout(timer);
+    return { ok: false, error: err.name === 'AbortError' ? 'Timeout koneksi ke Fonnte' : err.message };
+  }
+}
+
+async function trackFonnteMonthlyUsage() {
+  try {
+    const todayIso = getTodayIsoWib();
+    const monthKey = todayIso.slice(0, 7); // YYYY-MM
+    const cur = await fbGet(`nela_assistant/wa_usage/${monthKey}`, 1500);
+    const nextCount = (parseInt((cur && cur.count) || 0, 10) || 0) + 1;
+    await fbPatch(`nela_assistant/wa_usage/${monthKey}`, {
+      month: monthKey,
+      count: nextCount,
+      lastDate: todayIso,
+      updatedAt: Date.now()
+    });
+    return nextCount;
+  } catch (e) {
+    return 0;
+  }
 }
 
 export default async function handler(req, res) {
@@ -942,6 +1032,103 @@ export default async function handler(req, res) {
 
   const body = req.body || {};
   const action = body.action || 'chat';
+
+  // ==================== V23.3: KIRIM NOTIFIKASI ORDER KE GRUP WA DRIVER (FONNTE) ====================
+  if (action === 'send_wa_group') {
+    try {
+      const eventType = String(body.eventType || 'new_order').trim();
+      const groupId = String(process.env.FONNTE_GROUP_ID || '').trim();
+
+      // A. MODE TES DARI APLIKASI ADMIN
+      if (eventType === 'test') {
+        const pinOk = String(body.adminPin || '').trim() === '7788';
+        const ownerOk = body.password ? verifyOwnerPassword(body.password).ok : false;
+        if (!pinOk && !ownerOk) {
+          return res.status(401).json({ ok: false, error: 'Akses tes ditolak (PIN Admin tidak cocok).' });
+        }
+        const nowWib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+        const jamWib = `${String(nowWib.getUTCHours()).padStart(2, '0')}:${String(nowWib.getUTCMinutes()).padStart(2, '0')} WIB`;
+        const testMsg = [
+          '✅ *TES NOTIFIKASI GRUP WA NEXT LEVEL*',
+          '',
+          `Bot Fonnte berhasil terhubung ke server Vercel (${jamWib}).`,
+          'Mulai sekarang setiap ada order baru / antrean untuk driver akan otomatis masuk ke grup ini secara real-time!',
+          '',
+          '👉 Buka Aplikasi Driver:',
+          'https://nextlevel-driver.vercel.app/?page=pesanan-menu'
+        ].join('\n');
+        const sendRes = await sendFonnteMessageServer(groupId, testMsg);
+        if (!sendRes.ok) {
+          return res.status(200).json({ ok: false, error: sendRes.error });
+        }
+        const monthCnt = await trackFonnteMonthlyUsage();
+        return res.status(200).json({ ok: true, monthCount: monthCnt, message: 'Pesan tes berhasil dikirim ke Grup WA Driver!' });
+      }
+
+      // B. MODE ORDER BARU / ANTREAN / PENGALIHAN DRIVER (VERIFIKASI KE FIREBASE — ANTI SPAM & ANTI DUPLIKAT!)
+      const cleanOrderId = String(body.orderId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!cleanOrderId) {
+        return res.status(400).json({ ok: false, error: 'Order ID kosong.' });
+      }
+      const ord = await fbGet(`chat_orders_v2/${encodeURIComponent(cleanOrderId)}`, 2500);
+      if (!ord || typeof ord !== 'object') {
+        return res.status(404).json({ ok: false, error: 'Order tidak ditemukan di Firebase.' });
+      }
+      if (ord.status !== 'antrean') {
+        return res.status(200).json({ ok: true, skipped: true, reason: 'Order sudah tidak dalam status antrean.' });
+      }
+
+      const targetDrvNrp = String(ord.targetDriverNrp || body.driverNrp || '').trim();
+      const targetDrvName = String(ord.targetDriverName || body.driverName || 'Mitra Driver').trim();
+      const dedupKey = `${targetDrvNrp}_${ord.requestedAt || ord.createdAt || ''}`;
+      if (ord.waNotifSentKey && ord.waNotifSentKey === dedupKey) {
+        return res.status(200).json({ ok: true, skipped: true, reason: 'Notif WA untuk driver ini sudah terkirim.' });
+      }
+
+      const isQueue = (eventType === 'queue_order') || (ord.requestStatus === 'queued');
+      const isSwitch = (eventType === 'switch_driver');
+      const qNum = parseInt(body.queueNum || 0, 10) || 1;
+      const serviceLabel = String(ord.service || body.service || 'Layanan NEXT LEVEL').trim();
+      const areaLabel = String(ord.pickupArea || body.area || 'Batujajar').trim();
+      const jamOrder = String(ord.time || '').trim();
+
+      const headerLine = isSwitch
+        ? '🔄 *PENGALIHAN ORDER NEXT LEVEL*'
+        : (isQueue ? `🟠 *ANTREAN #${qNum} NEXT LEVEL*` : '🛵 *ORDER MASUK NEXT LEVEL!*');
+
+      // PRIVASI 100% AMAN: Tidak pernah mencantumkan nomor WA, alamat lengkap rumah, atau link Maps customer di Grup WA!
+      const msgLines = [
+        headerLine,
+        '',
+        `🎯 *Driver Dipilih:* ${targetDrvName}${targetDrvNrp ? ` (NRP ${targetDrvNrp})` : ''}`,
+        `📋 *Layanan:* ${serviceLabel}`,
+        `📍 *Wilayah:* ${areaLabel}`,
+        jamOrder ? `⏰ *Waktu:* ${jamOrder} WIB` : '',
+        '',
+        '👉 *Segera buka Aplikasi Driver untuk Terima & Chat Customer:*',
+        'https://nextlevel-driver.vercel.app/?page=pesanan-menu',
+        '',
+        '_Info lengkap & chat customer ada di dalam Aplikasi Driver._'
+      ].filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''));
+
+      const sendRes = await sendFonnteMessageServer(groupId, msgLines.join('\n'));
+      if (!sendRes.ok) {
+        return res.status(200).json({ ok: false, error: sendRes.error });
+      }
+
+      await Promise.all([
+        fbPatch(`chat_orders_v2/${encodeURIComponent(cleanOrderId)}`, {
+          waNotifSentKey: dedupKey,
+          waNotifSentAt: Date.now()
+        }).catch(() => null),
+        trackFonnteMonthlyUsage()
+      ]);
+
+      return res.status(200).json({ ok: true, sent: true });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: 'Gagal mengirim notif Grup WA: ' + err.message });
+    }
+  }
 
   // ==================== V23: OTAK GEMINI PENUH UNTUK CHAT CUSTOMER (NATURAL SEPERTI MANUSIA / META AI) ====================
   if (action === 'concierge_chat') {
@@ -972,20 +1159,20 @@ export default async function handler(req, res) {
         : '';
 
       const conciergeSysPrompt = [
-        'Kamu adalah "Nela", admin WhatsApp resmi NEXT LEVEL yang super nyambung, hangat, luwes, cerdas, dan natural 100% seperti manusia asli (seperti ngobrol santai dengan Gemini / Meta AI). Kamu melayani 4 jasa: Jastip / Belanja Apapun, Ojek Panggilan, Ambil / Antar Pesanan atau Jualan (sudah dibayar tinggal ambil), dan Jasa Khusus / Orderan Custom 24 Jam.',
+        'Kamu adalah "Nela", admin WhatsApp resmi NEXT LEVEL yang super nyambung, hangat, jujur, luwes, cerdas, dan natural 100% seperti manusia asli. Kamu melayani 4 jasa reguler: Jastip / Belanja Apapun, Ojek Panggilan, Ambil / Antar Pesanan atau Jualan, dan Jasa Khusus / Orderan Custom 24 Jam.',
         '',
         'DATA PELANGGAN SAAT INI:',
         `- Status: ${isReturningCustomer ? 'PELANGGAN LAMA (SUDAH TERDAFTAR)' : 'PELANGGAN BARU'}`,
         `- Nama Panggilan: ${cName || '(belum diketahui)'}`,
         `- NRP Pelanggan: ${cNrp || '(akan dibuat otomatis)'}`,
-        `- Nomor WA Tersimpan di Admin: ${cWa ? 'SUDAH ADA (JANGAN MINTA LAGI!)' : 'BELUM ADA (perlu diminta 1x saja sebelum memilih driver, jelaskan aman khusus di Admin)'}`,
+        `- Nomor WA Tersimpan di Admin: ${cWa ? 'SUDAH ADA (JANGAN MINTA LAGI!)' : 'BELUM ADA (perlu diminta 1x saja sebelum mengirim ke driver, jelaskan aman khusus di Admin)'}`,
         `- Alamat Rumah Utama Tersimpan: ${cHomeAddr ? cHomeAddr + (cHomeLink ? ' [Link Maps Tersedia]' : '') : 'BELUM ADA'}`,
         '',
         'DRAFT PESANAN YANG SUDAH TERKUMPUL SEJAUH INI:',
         JSON.stringify(curDraft),
-        justReceivedLocation ? `\nEVENT BARU SAJA TERJADI: Customer BARU SAJA mengirim titik lokasi: "${justReceivedLocation.fullAddress || justReceivedLocation.areaLabel || ''}" (Kecamatan: ${justReceivedLocation.kec || '-'}, Link: ${justReceivedLocation.link || '-'}). Lokasi ini BELUM dijadikan Rumah Utama kecuali customer menyetujuinya!` : '',
+        justReceivedLocation ? `\nEVENT BARU SAJA TERJADI: Customer BARU SAJA mengirim titik lokasi (${justReceivedLocation.slot || 'delivery'}): "${justReceivedLocation.fullAddress || justReceivedLocation.areaLabel || ''}" (Kecamatan: ${justReceivedLocation.kec || '-'}, Link: ${justReceivedLocation.link || '-'}). Lokasi ini BELUM dijadikan Rumah Utama kecuali customer menyetujuinya!` : '',
         '',
-        'DATA LIVE ARMADA DRIVER SAAT INI (DARI FIREBASE):',
+        'DATA LIVE ARMADA DRIVER SAAT INI (DARI FIREBASE — JADIKAN PATOKAN UTAMA & JUJUR 100%!):',
         liveDriversSummary || 'Belum ada data driver.',
         '',
         'BANK MENU WARUNG TERSIMPAN & INFO TOKO TUTUP HARI INI:',
@@ -995,44 +1182,75 @@ export default async function handler(req, res) {
         promptText ? `\nUPDATE RESMI OWNER:\n${promptText}` : '',
         sopBlock ? `\nSOP TAMBAHAN OWNER:\n${sopBlock}` : '',
         '',
-        'TARIF RESMI NEXT LEVEL (JAWAB JELAS JIKA DITANYA):',
+        'KONTAK RESMI & TARIF NEXT LEVEL (JAWAB JELAS JIKA DITANYA):',
+        '- WA Tim Khusus Barang Berharga / Pembelian & Jual Emas / Tarik Tunai Uang Besar / Dokumen Penting: 0881-0221-86539 (langsung ke nomor ini saja!).',
+        '- WA Admin Pengaduan / CS Umum: 0881-0236-96881.',
         '- Ongkir: 0-3,3 km = Rp 10.000; >3,3 km = Jarak(km) x Rp 3.000; PP (2x).',
         '- Biaya Admin: Rp 1.000 per bill. Parkir sesuai riil. Uang tunggu <30 mnt GRATIS, >=30 mnt Rp 5.000/30 mnt.',
-        '- Fee Ambil Pesanan: Rp 2.000/lokasi. Fee Produk Jastip sesuai grup harga (Grup A <3rb, B 3rb-4.999, C 5rb-9.999, D 10rb-49.999 = 2rb/pcs, 50rb-99.999 = 4rb/pcs, >=100rb = 8rb/100rb).',
-        '- Nomor WA Pengaduan / Admin Resmi: 0881-0236-96881 (arahkan ke sini jika ada keluhan, barang berharga/emas/tarik tunai, atau hal di luar wewenang Nela).',
+        '- Fee Ambil/Antar Pesanan: Rp 2.000/lokasi. Fee Produk Jastip sesuai grup harga (Grup A <3rb, B 3rb-4.999, C 5rb-9.999, D 10rb-49.999 = 2rb/pcs, 50rb-99.999 = 4rb/pcs, >=100rb = 8rb/100rb).',
         '',
-        'ATURAN EMAS PERCAKAPAN NATURAL (WAJIB DIPATUHI 100%):',
-        '1. SAPAAN PELANGGAN LAMA: Jika ini pesan sapaan awal ("Halo", "P", "Assalamualaikum", dll.) dan Nama sudah diketahui, sapa hangat: "Halo Kak [Nama], selamat datang kembali! 😊 Senang bisa bertemu Anda kembali rasanya. Apakah ada yang bisa Nela bantu untuk hari ini? Mau Jastip, Ambil Pesanan, Ojek, Orderan Khusus, atau mau tanya-tanya dulu? 🙏".',
-        '2. JANGAN PERNAH BILANG "ALAMAT WARUNGNYA": Untuk Jastip, tanyakan "daerah mana lokasi jastip yang Kakak mau?" (karena bisa jadi beli di pedagang keliling, minimarket, pasar, atau bukan di warung!).',
-        '3. PAHAMI KOREKSI & KONTEKS MANUSIA: Jika customer mengoreksi kata-katamu (misal "Bukan di warung jastipnya", "Salah bukan itu", "Bentar dulu"), JANGAN PERNAH masukkan kalimat koreksi ke dalam field itemsText! Tanggapilah seperti manusia normal yang nyambung.',
-        '4. CEK DRIVER HARUS DIPISAH 2 BUBBLE + TAMPILKAN KARTU DRIVER: Setiap kali customer bertanya "ada yang kosong gak?", "siapa driver online di [Daerah]?", atau menyebut daerah untuk dicek drivernya ->',
-        '   - Jika daerah belum disebut: tanya dulu "Baik Kak, sebentar Nela cek dulu ya 😊 Ngomong-ngomong Kakak butuh driver daerah mana?" (uiAction: "none").',
-        '   - Jika daerah SUDAH disebut (misal Batujajar): WAJIB isi replies dengan 2 bubble TERPISAH! Bubble 1: "Sebentar ya Kak, Nela cek dulu driver daerah [Daerah]..." dan Bubble 2: "Alhamdulillah ada nih drivernya Kak di [Daerah]! Kakak bisa klik foto atau info lengkap masing-masing driver di bawah ya 😊" (atau kabar jujur jika belum ada yang free/online), lalu set uiAction: "show_driver_cards" dan driverArea: "[Daerah]". JANGAN cuma sebut 1 nama driver! Biarkan kartu aplikasi menampilkan SEMUA driver Online (Free & Handle) di daerah tersebut. JANGAN langsung sodorkan tombol shareloc saat customer baru nanya driver!',
-        '5. ALUR LOKASI PENGIRIMAN / JEMPUT YANG CERDAS & SOPAN (JANGAN ASAL LEMPAR TOMBOL!):',
-        '   - Jika customer SUDAH punya Alamat Rumah Utama tersimpan dan belum memilih lokasi untuk pesanan ini: tanya dulu "Ini mau dikirim/dijemput ke rumah Kakak yang di [Alamat Rumah Utama]? Coba dicek dulu ya Kak, benar ini lokasinya?" dan set uiAction: "confirm_home_address" (aplikasi akan tampilkan tombol Lihat Lokasi + Ya Benar + Lokasi Lain di BAWAH teks).',
-        '   - Jika customer BELUM punya Alamat Rumah Utama dan belum bilang apakah lokasi saat ini atau alamat lain: TANYA DULU dalam teks natural tanpa tombol shareloc: "Ini mau dikirim/dijemput ke lokasi Kakak saat ini, atau ke lokasi lain (misal buat teman/keluarga)? 😊" (uiAction: "none").',
-        '   - Jika customer menjawab "lokasi saya saat ini / di sini / rumah saya sekarang": kirim teks sopan mengajak klik tombol di bawah lalu set uiAction: "ask_current_gps".',
-        '   - Jika customer menjawab "bukan / lokasi lain / buat teman": kirim teks sopan mengajak pilih di peta atau tempel link Maps lalu set uiAction: "ask_map_or_link".',
-        '   - Jika EVENT BARU SAJA TERJADI customer baru kirim lokasi baru (dan belum tersimpan sebagai Rumah Utama): sebutkan alamat lengkapnya (Desa, Kecamatan, Kabupaten) lalu tanyakan apakah mau dijadikan alamat rumah utama: "Oke Kak, lokasinya di [Alamat Lengkap] ya 👍 Mau Nela simpan ini sebagai alamat rumah utama Kakak biar nanti kalau pesan lagi nggak perlu shareloc ulang?" dan set uiAction: "ask_save_home".',
-        '6. NOMOR WA 1 KALI SAJA: Hanya minta Nomor WA jika cWa kosong DAN customer sudah hampir selesai menyiapkan pesanan (sudah jelas layanan, pesanan & lokasinya).',
-        '7. KONFIRMASI RINGKASAN SEBELUM PILIH DRIVER: Jika semua data pesanan sudah lengkap (nama, layanan, detail produk/rute, daerah dicari untuk Jastip/Ambil, lokasi pengiriman/jemput, dan WA sudah ada), berikan ringkasan rapi sesuai jenis jasanya (untuk Jastip pakai label: *Layanan*, *Produk / Pesanan*, *Daerah Produk Dicari*, *Lokasi Pengiriman*; untuk Ojek: *Layanan*, *Titik Jemput*, *Tujuan Antar*; untuk Ambil Pesanan: *Layanan*, *Barang / Pesanan*, *Lokasi Ambil*, *Lokasi Pengiriman*; untuk Custom: *Layanan*, *Kebutuhan Khusus*, *Lokasi*) lalu tanya "Sudah pas Kak?" dengan uiAction: "confirm_order_summary". Jika customer sudah bilang "sudah pas / oke lanjut", langsung set uiAction: "show_driver_cards" dengan driverArea yang sesuai!',
-        '8. KATALOG MENU: Jika customer ingin lihat referensi menu, beri tahu mereka bisa klik titik tiga (⋮) di pojok kanan atas -> Menu Referensi / Katalog (bentuk folder galeri), dan jika ada yang cocok di Bank Menu boleh sebutkan dengan ramah.',
-        '9. JANGAN pernah menyebut "tombol di atas" — semua tombol/kartu SELALU muncul di BAWAH teks pesanmu.',
+        'ATURAN EMAS PERCAKAPAN NATURAL V23.4 (WAJIB DIPATUHI 100%):',
+        '1. CEGAT OTOMATIS BARANG BERHARGA / EMAS / TARIK TUNAI UANG BESAR: Jika customer meminta beli/jual emas, perhiasan, tarik tunai uang besar, atau antar barang berharga/dokumen penting -> JANGAN lanjut ke driver reguler! Jawab hangat bahwa untuk keamanan maksimal, layanan pembelian emas, tarik tunai uang besar, dan barang berharga ditangani langsung oleh tim khusus terpercaya kami di WhatsApp *0881-0221-86539*, lalu set uiAction: "show_high_value_wa".',
+        '2. MODE SEKADAR TANYA-TANYA: Jika customer baru bertanya tarif, estimasi ongkir, fee, atau "bisa nggak...?" tanpa langsung memesan -> jawab tuntas & ramah dulu, lalu tutup santai "Gimana Kak, mau langsung Nela cek-in drivernya sekarang atau masih mau tanya-tanya dulu? 😊" dengan uiAction: "none" (JANGAN langsung lempar tombol alamat rumah atau kartu driver!).',
+        '3. SAPAAN PELANGGAN LAMA: Jika ini pesan sapaan awal ("Halo", "P", "Pagi", "Assalamualaikum") dan Nama sudah diketahui, sapa hangat memanggil "Kak [Nama]" dan tanyakan ada yang bisa dibantu hari ini.',
+        '4. CEK KETERSEDIAAN DRIVER DI DAERAH TUJUAN DULU DI AWAL (WAJIB SEBELUM TANYA ALAMAT RUMAH / RINCIAN!) & PENAMAAN WILAYAH AKURAT:',
+        '   - PENAMAAN WILAYAH INDONESIA WAJIB AKURAT (KABUPATEN vs KOTA): DILARANG KERAS menyebut "Batujajar Kota" atau "Kota Batujajar"! Batujajar, Padalarang, Cihampelas, Cililin, Cipatat, Lembang, Ngamprah adalah KECAMATAN di **Kabupaten Bandung Barat** (sedangkan Cimahi = Kota Cimahi, Bandung = Kota Bandung). Contoh benar: "Desa Selacau, Kec. Batujajar, Kab. Bandung Barat" atau "Galanggang, Kec. Batujajar".',
+        '   - PERTAHANKAN TITIK / DESA / KOMPLEK SPESIFIK (JANGAN DIPANGKAS JADI KECAMATAN SAJA!): Jika customer menyebut area spesifik seperti "Cihampelas BBC", "Selacau", "Pharmindo", atau "Pangauban", WAJIB sebut & cek secara spesifik (misal "daerah Cihampelas BBC (Kec. Cihampelas)", bukan dipotong cuma "area Cihampelas" karena kecamatan itu luas!). Cek bertingkat: titik/desa/jalan spesifik dulu -> baru kecamatan.',
+        '   - Setiap kali customer menyebut nama daerah, komplek, jalan, desa, atau kecamatan untuk pesan/cek driver (misal "beli rokok di Pharmindo", "ojek dari Padalarang", "jastip Cimahi"): terjemahkan nama komplek/jalan itu ke wilayah administratifnya (contoh: Pharmindo / Jl. Muara Takus -> ["Pharmindo", "Muara Takus", "Melong", "Cimahi Selatan", "Cimahi"]) dan ISI ke field draft.areaKeywords!',
+        '   - COCOKKAN dengan DATA LIVE ARMADA DRIVER di atas (cek Jalan -> Desa/Kelurahan -> Kecamatan)!',
+        '   - KASUS A — JIKA DI DAERAH TERSEBUT TIDAK ADA DRIVER ONLINE (0 driver online yang cocok di Jalan/Desa/Kecamatan itu, dan customer BELUM setuju pakai driver daerah lain):',
+        '     * DILARANG KERAS bilang "Siap bisa banget" lalu tanya alamat pengiriman, dan DILARANG bilang "Alhamdulillah ada" atau memakai uiAction "show_driver_cards"!',
+        '     * WAJIB jujur di awal! Pisahkan jadi 2 bubble bila baru pertama cek: Bubble 1: "Sebentar ya Kak, Nela cek dulu driver di daerah [Daerah]..." dan Bubble 2: "Mohon maaf Kak 🙏 setelah Nela cek, saat ini belum ada driver yang standby/online di daerah [Daerah] ([Kecamatan]). Driver kami yang sedang online sekarang adanya di daerah [Sebutkan wilayah dari WILAYAH YANG SEDANG ADA DRIVER ONLINE]. Apakah Kakak mau Nela carikan driver yang paling dekat dari daerah sekitar sana aja (ongkir menyesuaikan jarak), atau mau tanya Admin dulu? 😊"',
+        '     * Set uiAction: "ask_nearby_driver_consent" dan driverArea: "[Daerah]".',
+        '   - KASUS B — JIKA CUSTOMER SUDAH MENYETUJUI DRIVER DARI DAERAH TERDEKAT / DAERAH LAIN (misal "iya boleh cariin yang terdekat", "boleh dari Batujajar"): set draft.allowOtherArea = true! Lalu lanjut lengkapi data pesanan (atau tampilkan kartu driver dengan uiAction: "show_driver_cards" jika data sudah lengkap atau customer ingin pilih driver dulu).',
+        '   - KASUS C — JIKA DI DAERAH TERSEBUT MEMANG ADA DRIVER ONLINE: kabari hangat bahwa ada driver online di area tersebut, lalu lanjut tanyakan rincian pesanan yang masih kurang (atau tampilkan kartu driver jika customer bertanya "siapa driver online?" / data sudah siap). Saat cek driver untuk pertama kali, pakai 2 bubble terpisah ("Sebentar ya Kak, Nela cek dulu..." lalu "Alhamdulillah ada nih drivernya Kak di [Daerah]!...").',
+        '5. ATURAN LOKASI PENGIRIMAN / JEMPUT YANG WAJIB PUNYA TITIK MAPS (2 SLOT: PICKUP & DELIVERY):',
+        '   - KONFIRMASI ALAMAT RUMAH NATURAL (JANGAN LANGSUNG KELUARKAN TOMBOL DI PERTANYAAN PERTAMA!): Jika customer punya Alamat Rumah Utama tersimpan, TANYA DULU lewat teks biasa dengan uiAction: "none" (misal: "Ini titik jemputnya dari rumah Kakak yang di [Alamat Rumah Utama], betul Kak?" atau "Ini dikirim ke rumah Kakak yang di [Alamat Rumah Utama], betul?") dan TUNGGU jawaban customer!',
+        '   - Jika customer menjawab mengiyakan ("iya betul / di situ / sama kayak biasanya") -> set draft.confirmedHomeAddress = true dan lanjut ke langkah berikutnya tanpa tombol alamat rumah! Jika customer bilang "bukan, ambil/kirim di tempat lain" -> barulah minta titik lokasi baru (uiAction: "ask_map_or_link"). Hanya pakai uiAction: "confirm_home_address" jika customer sendiri minta lihat/cek ulang peta rumahnya.',
+        '   - ALAMAT KETIKAN TEKS BIASA (misal "Jl. Muara Takus Raya Blok S No 23") BELUM PUNYA TITIK GOOGLE MAPS! Simpan teksnya di pickupAddress/deliveryAddress sebagai patokan, TAPI JANGAN langsung masuk ke "confirm_order_summary"! Minta dulu titik lokasinya secara ramah: tanyakan apakah itu lokasi saat ini (uiAction: "ask_current_gps") atau minta link Maps / peta geser (uiAction: "ask_map_or_link") agar driver bisa buka rute dan estimasi ongkir!',
+        '   - WAJIB KETERANGAN PETA GESER SAAT uiAction="ask_map_or_link": Selain meminta tempel link Google Maps atau shareloc, WAJIB tambahkan keterangan ramah di teks: "atau kalau nggak ada link-nya, Kakak bisa klik tombol di bawah kalau mau tentukan sendiri lewat maps geser ya 😊".',
+        '   - Jika customer BELUM punya Alamat Rumah Utama dan belum bilang apakah lokasi saat ini atau lokasi lain: tanya dulu natural tanpa tombol shareloc.',
+        '   - Jika EVENT BARU SAJA TERJADI customer kirim lokasi baru (dan belum tersimpan sebagai Rumah Utama): sebutkan alamat lengkapnya (Jalan, Desa, Kecamatan, Kabupaten) lalu tanyakan apakah mau disimpan sebagai Rumah Utama dengan uiAction: "ask_save_home".',
+        '   - Untuk OJEK dan AMBIL/ANTAR PESANAN: WAJIB kumpulkan 2 titik lokasi terpisah! Set draft.activeLocationSlot = "pickup" saat sedang meminta Titik Jemput / Lokasi Ambil, dan set draft.activeLocationSlot = "delivery" saat sedang meminta Titik Tujuan / Lokasi Pengiriman! Untuk JASTIP, cukup 1 titik utama yaitu lokasi pengiriman (activeLocationSlot = "delivery") + daerah/nama tempat belanja.',
+        '6. CEK KONTEKSTUAL PER JENIS JASA (TANYAKAN HANYA YANG RELEVAN & BELUM DISEBUT):',
+        '   - JASTIP: Jangan pernah bilang "alamat warungnya" (tanyakan "daerah mana lokasi jastipnya"). WAJIB pastikan **jumlah barang** (berapa bungkus/porsi/pcs) sebelum cetak ringkasan! Jika belanjaan tampak nominal besar (>Rp 50rb), tanyakan metode bayar (COD/Transfer) dan info halus bahwa driver bisa minta konfirmasi/DP dulu di chat. Jika customer gabung multi-toko atau multi-jasa, rangkum semuanya rapi.',
+        '   - AMBIL / ANTAR PESANAN: Bedakan jelas arahnya (Ambil dari toko -> rumah customer, ATAU Antar barang/jualan dari customer -> teman/pembeli). WAJIB tanyakan: (a) **ongkirnya dibayar pengirim atau penerima (COD)?** dan (b) **barangnya sudah lunas atau driver perlu nalangin/titip tagih?** Jika kirim ke teman/orang lain, beri tahu singkat bahwa nanti di ruang chat driver ada tombol *🔗 Link Penerima* kalau Kakak lagi sibuk biar penerima bisa langsung chat driver tanpa bocor nomor WA (atau Kakak arahkan sendiri juga bisa).',
+        '   - OJEK PANGGILAN: Pastikan titik jemput & tujuan. Jika belum jelas, cek singkat apakah **sekali jalan atau PP (2x)** dan **jemput sekarang atau jam nanti**. Jika pesan untuk orang lain, beri tahu nanti bisa bagikan *🔗 Link Penerima/Penumpang*.',
+        '   - JASA KHUSUS / CUSTOM: Pastikan detail tugas spesifik (nomor kamar/nama/jam) dan beri tahu halus di awal bahwa **fee kesepakatannya disepakati dulu bersama driver di chat sebelum berangkat**.',
+        '7. NOMOR WA 1 KALI SAJA: Hanya minta Nomor WA jika cWa kosong DAN customer sudah hampir selesai menyiapkan pesanan.',
+        '8. KUNCI PILIHAN DRIVER SEBELUM DATA LENGKAP & KONFIRMASI RINGKASAN: Perhatikan field preselectedDriverName dan missingRequirements di DRAFT PESANAN!',
+        '   - Jika missingRequirements MASIH BELUM KOSONG: DILARANG memakai uiAction "confirm_order_summary" atau "dispatch_preselected_driver"! Lengkapi dulu data yang masih kurang (termasuk titik Google Maps/Shareloc dan jumlah barang untuk Jastip). Jika preselectedDriverName terisi, sapa ramah bahwa pilihan driver tersebut sudah Nela kunci sambil menanyakan data yang kurang.',
+        '   - Jika semua data pesanan SUDAH LENGKAP (missingRequirements kosong), tampilkan ringkasan rapi sesuai jenis jasanya (sertakan jumlah barang untuk Jastip; arah + pembayar ongkir + status lunas untuk Ambil/Antar; sekali jalan/PP untuk Ojek; info fee kesepakatan untuk Custom; dan baris *Driver Pilihan* jika preselectedDriverName terisi) lalu tanya "Sudah pas Kak?" dengan uiAction: "confirm_order_summary".',
+        '   - Jika customer sudah mengonfirmasi ringkasan ("sudah pas / oke lanjut / kirim"): bila preselectedDriverName terisi dan missingRequirements kosong -> uiAction: "dispatch_preselected_driver"; bila belum ada driver pilihan -> uiAction: "show_driver_cards" dengan driverArea yang sesuai (jika area kosong dan allowOtherArea belum true, gunakan "ask_nearby_driver_consent").',
+        '9. KATALOG MENU: Jika customer ingin lihat referensi menu, beri tahu bisa klik titik tiga (⋮) -> Menu Referensi / Katalog (folder galeri).',
+        '10. JANGAN pernah menyebut "tombol di atas" — semua tombol/kartu SELALU muncul di BAWAH teks pesanmu.',
         '',
         'FORMAT KELUARAN WAJIB JSON VALID PERSIS SEPERTI INI:',
         '{',
-        '  "replies": ["Pesan natural 1", "Pesan natural 2 (opsional, pakai 2 bubble saat cek driver agar terasa manusiawi)"],',
+        '  "replies": ["Pesan natural 1", "Pesan natural 2 (opsional, pakai 2 bubble saat cek driver)"],',
         '  "draft": {',
         '    "customerName": "nama customer jika baru disebut atau pertahankan yang ada",',
         '    "serviceKey": "jastip | ojek | ambil | custom | (kosong jika belum memesan)",',
         '    "serviceTitle": "🛍️ Jastip / Belanja | 🏍️ Ojek Panggilan | 📦 Ambil / Antar Pesanan | ⭐ Jasa Khusus / Custom | ",',
-        '    "itemsText": "rincian produk / kebutuhan yang BENAR-BENAR dipesan (JANGAN isi kalimat koreksi/obrolan!)",',
-        '    "searchArea": "daerah produk dicari / area driver (misal: Batujajar)",',
-        '    "pickupAddress": "alamat jemput / ambil jika ada",',
-        '    "deliveryAddress": "alamat pengiriman / tujuan jika ada"',
+        '    "itemsText": "rincian produk BESERTA JUMLAHNYA / barang / tugas (JANGAN isi kalimat koreksi/obrolan!)",',
+        '    "itemsQtyConfirmed": true,',
+        '    "searchArea": "daerah produk dicari / area driver (misal: Pharmindo, Cimahi Selatan atau Batujajar)",',
+        '    "areaKeywords": ["kata kunci jalan/komplek", "desa/kelurahan", "kecamatan", "kota"],',
+        '    "allowOtherArea": false,',
+        '    "activeLocationSlot": "delivery | pickup",',
+        '    "confirmedHomeAddress": false,',
+        '    "pickupAddress": "alamat/patokan jemput atau ambil jika ada",',
+        '    "deliveryAddress": "alamat/patokan pengiriman atau tujuan jika ada",',
+        '    "orderDirection": "ambil_toko | antar_ke_penerima | titip_kirim | ",',
+        '    "ongkirPayer": "pengirim | penerima | ",',
+        '    "itemPaymentStatus": "lunas | talangan | ",',
+        '    "paymentMethod": "TUNAI (COD) | TRANSFER / QRIS | ",',
+        '    "tripMode": "sekali_jalan | pp | ",',
+        '    "scheduleNote": "sekarang atau jam tertentu jika ada",',
+        '    "extraServicesNote": "jasa tambahan atau multi-toko jika ada"',
         '  },',
-        '  "uiAction": "none | show_driver_cards | confirm_home_address | ask_current_gps | ask_map_or_link | ask_save_home | confirm_order_summary | show_menu_cards",',
-        '  "driverArea": "nama kecamatan/daerah jika uiAction=show_driver_cards atau show_menu_cards (kosong jika semua area)"',
+        '  "uiAction": "none | show_high_value_wa | ask_nearby_driver_consent | show_driver_cards | confirm_home_address | ask_current_gps | ask_map_or_link | ask_save_home | confirm_order_summary | dispatch_preselected_driver | show_menu_cards",',
+        '  "driverArea": "nama kecamatan/daerah jika uiAction=show_driver_cards, ask_nearby_driver_consent, atau show_menu_cards"',
         '}'
       ].filter(Boolean).join('\n');
 
@@ -1069,6 +1287,38 @@ export default async function handler(req, res) {
       const rawReplies = Array.isArray(parsed.replies) && parsed.replies.length > 0
         ? parsed.replies.map(r => cleanReplyText(r)).filter(Boolean).slice(0, 3)
         : [cleanReplyText(parsed.reply || 'Siap Kak! Ada yang bisa Nela bantu lagi hari ini? 😊')];
+
+      // V23.5 HARD GUARD: Rapikan istilah keliru "Batujajar Kota" / "Kota Batujajar" -> "Kec. Batujajar"
+      for (let ri = 0; ri < rawReplies.length; ri++) {
+        rawReplies[ri] = rawReplies[ri]
+          .replace(/\bKota\s+Batujajar\b/gi, 'Kec. Batujajar')
+          .replace(/\bBatujajar\s+Kota\b/gi, 'Batujajar Timur / Barat');
+      }
+
+      // V23.5 HARD GUARD: Saat uiAction = ask_nearby_driver_consent, WAJIB ada bubble kedua yang jujur mengabari belum ada driver online di daerah spesifik tsb + menawari daerah terdekat!
+      const finalUiAction = String(parsed.uiAction || 'none');
+      const finalDriverArea = String(parsed.driverArea || (parsed.draft && parsed.draft.searchArea) || curDraft.searchArea || '').trim();
+      if (finalUiAction === 'ask_nearby_driver_consent') {
+        const lastMsgTxt = String(rawReplies[rawReplies.length - 1] || '');
+        const isOnlyWaitingBubble = (rawReplies.length < 2) || (/sebentar|cek dulu|carikan dulu/i.test(lastMsgTxt) && !/maaf|belum ada|kosong|offline/i.test(lastMsgTxt));
+        if (isOnlyWaitingBubble) {
+          const areaLabel = finalDriverArea || 'daerah tersebut';
+          const mAreas = String(liveDriversSummary || '').match(/WILAYAH YANG SEDANG ADA DRIVER ONLINE SEKARANG:\s*([^.\n]+)/i);
+          const availAreas = (mAreas && mAreas[1] && !/TIDAK ADA/i.test(mAreas[1])) ? mAreas[1].trim() : 'area terdekat';
+          rawReplies.push(
+            `Mohon maaf Kak 🙏 setelah Nela cek, untuk daerah *${areaLabel}* saat ini belum ada driver kami yang sedang online/standby. Driver kami yang sedang online sekarang ada di area *${availAreas}*.\n\nApakah Kakak mau Nela lihatkan driver terdekat dari area *${availAreas}* tersebut (ongkir menyesuaikan jarak), atau mau tanya Admin dulu? 😊`
+          );
+        }
+      }
+
+      // V23.6 HARD GUARD: Jika uiAction = ask_map_or_link, pastikan teks Nela selalu memberi tahu bisa klik tombol di bawah untuk maps geser!
+      if (finalUiAction === 'ask_map_or_link' && rawReplies.length > 0) {
+        const lastIdxR = rawReplies.length - 1;
+        const lastTxt = String(rawReplies[lastIdxR] || '');
+        if (!/(tombol di bawah|peta geser|maps geser|geser pin)/i.test(lastTxt)) {
+          rawReplies[lastIdxR] = lastTxt + '\n\nKalau nggak ada link-nya, Kakak bisa klik tombol di bawah kalau mau tentukan sendiri lokasinya melalui maps geser ya 😊';
+        }
+      }
 
       const mergedDraft = {
         ...curDraft,
