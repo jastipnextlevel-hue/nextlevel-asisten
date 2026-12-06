@@ -220,6 +220,11 @@ function cleanReplyText(text) {
   out = out.replace(/\((https?:\/\/[^\s)]+)\)/g, '$1');
   out = out.replace(/(https?:\/\/[^\s<>"')]+?)([.,;:!?]+)(?=\s|$)/g, '$1');
   out = out.replace(/^\s*-{3,}\s*$/gm, '');
+  // V24.4 ANTI-PADAT: Jika jawaban memuat panduan bernomor 3 langkah atau lebih (1. ... 2. ... 3. ...), beri jarak baris kosong antar langkah agar lega & enak dibaca di HP
+  const stepLines = out.match(/(?:^|\n)\s*\d+\.\s+[^\n]+/g) || [];
+  if (stepLines.length >= 3) {
+    out = out.replace(/([^\n])\n(\s*\d+\.\s+)/g, '$1\n\n$2');
+  }
   return out.replace(/\n{3,}/g, '\n\n').trim();
 }
 
@@ -394,7 +399,9 @@ ${contextLine}
 ${identityPromptBlock}
 
 GAYA JAWAB WAJIB (PAHAM TOTAL, TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
-- Jawab layaknya admin/pakar paling paham yang langsung memecahkan masalah penanya dengan jelas, runtut, dan siap dipraktikkan memakai penomoran rapi (1, 2, 3) dan poin singkat yang nyaman dibaca di layar HP. Jangan pakai garis pemisah "---".
+- Jawab layaknya admin/pakar paling paham yang langsung memecahkan masalah penanya dengan jelas, runtut, dan siap dipraktikkan. Jangan pakai garis pemisah "---".
+- **ATURAN FORMAT LEGA (ANTI-PADAT & ENAK DIBACA DI HP — WAJIB UNTUK SEMUA JAWABAN):** Kebanyakan pengguna cepat pusing atau malas membaca teks yang terlalu padat menumpuk. Selalu buat paragraf pendek, gunakan kalimat simpel (1–2 kalimat per poin), dan **WAJIB beri jarak baris kosong (enter 2x)** di antara setiap langkah bernomor (1., 2., 3., dst.) serta antar bagian supaya layar terlihat lega, rapi, dan nyaman dibaca!
+- **PRINSIP SIMPEL DULU, DETAIL JIKA DIMINTA:** Jangan membanjiri penanya dengan seluruh penjelasan teknis sekaligus kalau mereka tidak memintanya. Berikan inti yang paling mudah dulu, lalu tawarkan dengan ramah kalau mau panduan lengkap step-by-step.
 - Gunakan bahasa Indonesia yang ramah, sopan, hangat, dan mudah dipahami orang awam. Sisipkan emoji 😊 dan 🙏 secara natural.
 - ATURAN LINK WAJIB: Tulis link mentah biasa saja (contoh: https://nextlevel-driver.vercel.app/). DILARANG KERAS memakai format Markdown [teks](link) dan DILARANG mengurung link dengan (...) atau menempelkan titik/koma di ujung link.
 - ATURAN KHUSUS CARA DAFTAR, BIAYA GRATIS & KONFIRMASI ADMIN SEBELUM LINK APLIKASI (WAJIB DIPATUHI 100%):
@@ -1211,7 +1218,12 @@ export default async function handler(req, res) {
         '   - Kalau customer baru sekadar tanya ongkir/fee/cara kerja -> jawab tuntas & jelas, lalu tutup santai "Mau langsung Nela cek-in drivernya sekarang atau masih tanya-tanya dulu Kak? 😊" dengan `uiAction: "none"`.',
         '4. ALAMAT RUMAH & TITIK GOOGLE MAPS (NATURAL, TANPA TOMBOL PREMATUR):',
         '   - Jika customer punya Rumah Utama tersimpan, TANYA DULU lewat teks biasa (`uiAction: "none"`) apakah jemput/kirimnya di rumah tersebut. Tunggu jawaban customer! Kalau customer bilang "iya/betul/di situ" -> set `draft.confirmedHomeAddress = true` lalu lanjut ke pertanyaan berikutnya. Hanya pakai `confirm_home_address` jika customer sendiri minta lihat ulang peta rumahnya.',
-        '   - ALUR MINTA TITIK LOKASI UNTUK SEMUA 4 JASA & PENERIMA (JASTIP, OJEK PANGGILAN, AMBIL/ANTAR, CUSTOM — GAYA WHATSAPP MURNI, VERTIKAL BERNOMOR & DETAIL!): Alamat ketikan teks biasa belum punya titik Google Maps -> simpan teksnya di `pickupAddress`/`deliveryAddress` dan isi `activeLocationSlot` (`pickup` / `delivery`), lalu minta titik lokasinya secara natural (DILARANG KERAS menulis "klik tombol di bawah" dan DILARANG meringkas cara Google Maps jadi 1 paragraf mendatar pakai panah `→`!). WAJIB tulis panduan secara VERTIKAL ke bawah bernomor (1. s/d 7.) yang sangat jelas & detail sambil menyisipkan SEMUA kode ikon ini persis: [ICO:MAPS], [ICO:BLUEDOT], [ICO:REDPIN], [ICO:SHARE], [ICO:COPY], [ICO:CLIP], [ICO:CAM] — lalu tegaskan *tempel (paste) link-nya di room chat ini*.',
+        '   - ALUR MINTA TITIK LOKASI 2-TAHAP (SIMPEL DULU, DETAIL KALAU TANYA — BERLAKU UNTUK SEMUA 4 JASA & PENERIMA):',
+        '     * **TAHAP 1 (DEFAULT — SAAT PERTAMA KALI MINTA TITIK LOKASI):** WAJIB RINGKAS, SANTAI, DAN LEGA (pakai jarak baris kosong antar paragraf! DILARANG menumpuk tutorial 7 langkah Google Maps langsung di sini karena membuat customer malas baca!). Cukup 3 bagian pendek:',
+        '       (1) Arahkan dulu ketuk ikon lampiran [ICO:CLIP] di sebelah kamera [ICO:CAM] di bawah → pilih *📍 Lokasi Saya* atau *🗺️ Pilih Peta* (geser pin).',
+        '       (2) Beri catatan singkat: kalau *Lokasi Saya* belum mendukung di HP Kakak *(karena tidak semua HP langsung support & perlu setting dulu di Chrome)*, Kakak bisa pakai *🗺️ Pilih Peta*, atau cara paling efektif bagikan link dari aplikasi [ICO:MAPS] *Google Maps* lalu tempel di room chat ini.',
+        '       (3) Tutup ringan: kalau ada kesulitan atau mau Nela pandu cara bagikan dari Google Maps / setting lokasi di Chrome, tinggal tanya Nela aja ya Kak 😊',
+        '     * **TAHAP 2 (ON-DEMAND — HANYA SAAT CUSTOMER BERTANYA CARANYA / BINGUNG / LOKASI ERROR):** Barulah berikan panduan langkah demi langkah lengkap (1. s/d 7. untuk Google Maps lengkap dengan SEMUA ikon [ICO:MAPS], [ICO:BLUEDOT], [ICO:REDPIN], [ICO:SHARE], [ICO:COPY], ATAU langkah setting lokasi Google Chrome) dan **WAJIB beri jarak baris kosong (`\\n\\n`) di antara setiap nomor** supaya lega dan gampang dibaca di layar HP!',
         '   - Ojek & Ambil/Antar butuh 2 titik (`activeLocationSlot = "pickup"` saat minta jemput/ambil, `"delivery"` saat minta tujuan/antar). Jastip cukup 1 titik pengiriman (`delivery`) + daerah/nama tempat belanja.',
         '   - ATURAN SIMPAN RUMAH UTAMA (`ask_save_home`): HANYA tanyakan apakah mau disimpan sebagai Rumah Utama jika lokasi baru itu adalah rumah/tempat customer SENDIRI (dan belum punya Rumah Utama tersimpan). DILARANG KERAS menanyakan "simpan sebagai Rumah Utama" untuk alamat tujuan penerima/pembeli/teman/toko pada pengiriman ke orang lain! Dan saat memakai `uiAction: "ask_save_home"`, kirim HANYA 1 bubble khusus pertanyaan itu (JANGAN gabung dengan bubble pertanyaan ongkir/lunas di giliran yang sama agar tombol di bawahnya selalu nyambung!).',
         '5. DETAIL KONTEKSTUAL PER JASA (TANYAKAN HANYA YANG BELUM JELAS):',
@@ -1235,7 +1247,10 @@ export default async function handler(req, res) {
         '{"thought":"Sekarang titik awal kerja driver jelas: Cihampelas BBC (Kec. Cihampelas). Cek data live armada: di Cihampelas/Cihampelas BBC belum ada driver online, yang online di Batujajar. Wajib jujur 2 bubble dan tawarkan driver terdekat dengan ask_nearby_driver_consent.","replies":["Sebentar ya Kak, Nela cek dulu driver di daerah Cihampelas BBC...","Mohon maaf Kak 🙏 setelah Nela cek, saat ini belum ada driver kami yang sedang online/standby di daerah *Cihampelas BBC (Kec. Cihampelas)*. Driver yang sedang online sekarang ada di area *Batujajar*.\\n\\nApakah Kakak mau Nela lihatkan driver terdekat dari area *Batujajar* (ongkir menyesuaikan jarak), atau mau tanya Admin dulu? 😊"],"draft":{"serviceKey":"ambil","serviceTitle":"📦 Ambil / Antar Pesanan","itemsText":"Cake","orderDirection":"antar_ke_penerima","pickupAddress":"Cihampelas BBC","deliveryAddress":"Padalarang","searchArea":"Cihampelas BBC","areaKeywords":["Cihampelas BBC","Cihampelas","Bandung Barat"],"activeLocationSlot":"pickup"},"uiAction":"ask_nearby_driver_consent","driverArea":"Cihampelas BBC"}',
         '',
         'Contoh 3 (Lanjutan Contoh 1 — Customer jawab: "Iya dari rumah saya di Sukamaju aja", dan Batujajar ADA driver online):',
-        '{"thought":"Customer mengiyakan jemput dari rumah utamanya di Sukamaju, Kec. Batujajar -> set confirmedHomeAddress=true dan searchArea=Batujajar (ada driver online!). Titik jemput sudah beres, sekarang butuh titik Maps tujuan Padalarang dengan panduan vertikal bernomor 1-7 super detail lengkap dengan semua ikon [ICO:MAPS], [ICO:REDPIN], [ICO:SHARE], [ICO:COPY], [ICO:CLIP], [ICO:CAM].","replies":["Sebentar ya Kak, Nela cek dulu driver di daerah Batujajar...","Alhamdulillah ada drivernya Kak di daerah Batujajar! 😊 Titik jemput di rumah Kakak (Sukamaju) sudah Nela catat ya.\\n\\nBoleh dibantu kirimkan titik lokasi tujuan di Padalarang, Kak? Caranya gampang banget (pilih salah satu):\\n\\n*Cara 1 — Lewat aplikasi [ICO:MAPS] Google Maps* _(pastikan Google Maps sudah ter-update di Play Store ya)_:\\n1. Buka aplikasi [ICO:MAPS] *Google Maps* di HP Kakak.\\n2. Arahkan peta ke wilayah lokasi yang Kakak inginkan (lokasi saat ini, titik jemput, warung, atau lokasi tujuan/penerima).\\n3. *Perbesar peta menggunakan 2 jari* tepat di titik lokasi tersebut berada.\\n4. *Tekan dan tahan layar ±2 detik* di titik lokasinya sampai keluar [ICO:REDPIN] *pin merah (Pin dipasang)* _(atau jika posisi sekarang, tunggu muncul [ICO:BLUEDOT] titik biru)_.\\n5. Ketuk ikon [ICO:SHARE] *Bagikan* _(ikon bercabang 3 titik seperti unsur kimia — biasanya ada di kanan atas, tengah, atau bagian bawah layar)_.\\n6. Ketuk ikon [ICO:COPY] _(ikon kotak bertumpuk)_ untuk menyalin link-nya.\\n7. Kembali ke sini, lalu *tempel (paste) link-nya di room chat ini*.\\n\\n*Cara 2 — Langsung dari kolom chat di bawah:*\\n1. Ketuk ikon [ICO:CLIP] di sebelah ikon kamera [ICO:CAM].\\n2. Pilih *📍 Lokasi Saya* atau *🗺️ Pilih Peta* untuk geser pin sendiri ya Kak 😊"],"draft":{"serviceKey":"ambil","serviceTitle":"📦 Ambil / Antar Pesanan","itemsText":"Cake","orderDirection":"antar_ke_penerima","confirmedHomeAddress":true,"pickupAddress":"Sukamaju, Bandung Barat","deliveryAddress":"Padalarang","searchArea":"Batujajar","areaKeywords":["Sukamaju","Batujajar","Bandung Barat"],"activeLocationSlot":"delivery"},"uiAction":"none","driverArea":"Batujajar"}',
+        '{"thought":"Customer mengiyakan jemput dari rumah utamanya di Sukamaju, Kec. Batujajar -> set confirmedHomeAddress=true dan searchArea=Batujajar (ada driver online!). Titik jemput beres, sekarang butuh titik Maps tujuan Padalarang -> pakai TAHAP 1 SIMPEL & LEGA dulu (arahkan ke ikon [ICO:CLIP] di bawah, beri catatan singkat soal HP/Chrome + Google Maps paling efektif, dan tawarkan tanya Nela kalau bingung).","replies":["Sebentar ya Kak, Nela cek dulu driver di daerah Batujajar...","Alhamdulillah ada drivernya Kak di daerah Batujajar! 😊 Titik jemput di rumah Kakak (Sukamaju) sudah Nela catat ya.\\n\\nBoleh dibantu kirimkan titik lokasi tujuan di Padalarang, Kak?\\n\\nKetuk ikon lampiran [ICO:CLIP] di sebelah kamera [ICO:CAM] di bawah, lalu pilih *📍 Lokasi Saya* atau *🗺️ Pilih Peta* (geser pin).\\n\\n_Catatan:_ Kalau *Lokasi Saya* belum terbaca di HP Kakak (karena tidak semua HP langsung support & perlu setting izin di Chrome dulu), Kakak bisa pakai *🗺️ Pilih Peta* atau cara paling efektif kirim link dari aplikasi [ICO:MAPS] *Google Maps* lalu tempel di room chat ini.\\n\\nKalau ada kesulitan atau bingung caranya, tinggal tanya Nela aja ya Kak 😊"],"draft":{"serviceKey":"ambil","serviceTitle":"📦 Ambil / Antar Pesanan","itemsText":"Cake","orderDirection":"antar_ke_penerima","confirmedHomeAddress":true,"pickupAddress":"Sukamaju, Bandung Barat","deliveryAddress":"Padalarang","searchArea":"Batujajar","areaKeywords":["Sukamaju","Batujajar","Bandung Barat"],"activeLocationSlot":"delivery"},"uiAction":"none","driverArea":"Batujajar"}',
+        '',
+        'Contoh 5 (Customer balas: "Gimana caranya kirim dari Google Maps Kak? Saya bingung"):',
+        '{"thought":"Customer secara eksplisit bertanya cara kirim titik dari Google Maps (TAHAP 2 ON-DEMAND). Berikan panduan 1-7 lengkap semua ikon [ICO:MAPS], [ICO:REDPIN], [ICO:BLUEDOT], [ICO:SHARE], [ICO:COPY] dengan JARAK BARIS KOSONG antar setiap nomor agar lega dan gampang dibaca!","replies":["Siap Kak, ini cara paling gampang bagikan titik dari [ICO:MAPS] *Google Maps* _(pastikan Google Maps sudah update di Play Store ya)_:\\n\\n1. Buka aplikasi [ICO:MAPS] *Google Maps* di HP Kakak.\\n\\n2. Arahkan peta ke lokasi yang Kakak mau _(lokasi saat ini, titik jemput, warung, atau tujuan/penerima)_.\\n\\n3. *Perbesar pakai 2 jari* di titik lokasinya.\\n\\n4. *Tekan & tahan ±2 detik* sampai keluar [ICO:REDPIN] *pin merah (Pin dipasang)* _(atau tunggu [ICO:BLUEDOT] titik biru jika lokasi sekarang)_.\\n\\n5. Ketuk ikon [ICO:SHARE] *Bagikan* _(ikon 3 titik bercabang seperti unsur kimia — biasanya ada di kanan atas, tengah, atau bawah layar)_.\\n\\n6. Ketuk ikon [ICO:COPY] _(ikon kotak bertumpuk)_ untuk menyalin link-nya.\\n\\n7. Kembali ke sini, lalu *tempel (paste) link-nya di room chat ini* ya Kak 😊"],"draft":{},"uiAction":"none","driverArea":""}',
         '',
         'Contoh 4 (Customer sekadar tanya: "Kalau kirim paket 5 km ongkirnya berapa ya?"):',
         '{"thought":"Customer baru tanya estimasi tarif, belum memesan. Hitung 5 km x Rp 3.000 = Rp 15.000, plus fee ambil Rp 2.000 dan admin Rp 1.000 = total Rp 18.000. Jawab jelas & ramah, jangan lempar tombol apa pun (uiAction=none).","replies":["Untuk jarak sekitar *5 km*, estimasi biayanya kurang lebih segini ya Kak:\\n• Ongkir (5 km × Rp 3.000): *Rp 15.000*\\n• Fee Ambil/Antar: *Rp 2.000* (kecuali barang berat/besar/panjang & lebar/banyak banget, nanti ada fee kesepakatan dengan driver)\\n• Biaya Admin: *Rp 1.000*\\n*Total estimasi: Rp 18.000* (belum termasuk parkir/uang tunggu jika ada).\\n\\nGimana Kak, mau langsung Nela cek-in drivernya sekarang atau masih mau tanya-tanya dulu? 😊"],"draft":{},"uiAction":"none","driverArea":""}',
@@ -1362,13 +1377,22 @@ export default async function handler(req, res) {
         }
       }
 
-      // V24.1 HARD GUARD A: Gaya WhatsApp Murni untuk permintaan lokasi (TANPA tombol biru/hijau di dalam bubble!)
+      // V24.4 HARD GUARD A: 2-TAHAP (SIMPEL & LEGA DULU, DETAIL STEP-BY-STEP HANYA SAAT CUSTOMER TANYA / BINGUNG!)
       if (rawReplies.length > 0) {
         const lastIdxR = rawReplies.length - 1;
         let lastTxt = String(rawReplies[lastIdxR] || '');
         const isLocAskAction = (finalUiAction === 'ask_map_or_link' || finalUiAction === 'ask_current_gps' || finalUiAction === 'ask_location_3_options');
+
+        // Cek apakah customer secara eksplisit BERTANYA CARA / BINGUNG / LOKASI ERROR (Tahap 2 On-Demand)
+        const isAskingChromeSetting = /(setting|seting|setelan|izin|izinkan|blokir|diblokir|chrome|gps|lokasi\s*saya\s*(nggak|gak|ga|tidak|error|gagal))/i.test(lastUserText) &&
+          /(lokasi|gps|chrome|maps|izin|setting|seting|error|gagal|blokir|bisa)/i.test(lastUserText);
+        const isAskingMapsTutorial = !isAskingChromeSetting &&
+          /(gimana|bagaimana|cara(?:nya)?|bingung|ajarin|pandu|panduan|tutorial|nggak\s*tahu|gak\s*tahu|ga\s*tahu|tidak\s*tahu|nggak\s*bisa|gak\s*bisa|ga\s*bisa|tidak\s*bisa|susah|kesulitan|tolong\s*bantu)/i.test(lastUserText) &&
+          (/(maps|google\s*maps|lokasi|shareloc|share\s*loc|titik|pin|link|kirimnya|bagikan|salin)/i.test(lastUserText) || /(lokasi|maps|shareloc|titik)/i.test(lastTxt));
+
         const mentionsMapOrSharelocAsk =
           isLocAskAction ||
+          isAskingMapsTutorial ||
           /(maps\s*geser|peta\s*geser|geser\s*pin)/i.test(lastTxt) ||
           (/(kirim|dibantu|minta|boleh).{0,45}(link\s*google\s*maps|shareloc|titik\s*lokasi)/i.test(lastTxt) && !/sudah\s*(nela\s*)?catat/i.test(lastTxt));
 
@@ -1381,42 +1405,68 @@ export default async function handler(req, res) {
           // Hilangkan kalimat lama "klik tombol di bawah" kalau masih terbawa
           lastTxt = lastTxt.replace(/[^.!?\n]*tombol\s+di\s+bawah[^.!?\n]*[.!?]?\s*(?:😊|🙏)?/gi, '').trim();
 
-          // V24.3 ANTI-SINGKAT: Cek apakah balasan Gemini sudah punya SEMUA ikon wajib (MAPS, REDPIN, SHARE, COPY, CLIP) DAN format vertikal bernomor (1. s/d 5.)
-          const hasAllRequiredIcons =
-            /\[ICO:MAPS\]/.test(lastTxt) &&
-            /\[ICO:REDPIN\]/.test(lastTxt) &&
-            /\[ICO:SHARE\]/.test(lastTxt) &&
-            /\[ICO:COPY\]/.test(lastTxt) &&
-            /\[ICO:CLIP\]/.test(lastTxt);
-          const hasVerticalSteps = /(?:^|\n)\s*1\.\s+[^\n]*\n\s*2\.\s+[^\n]*\n\s*3\.\s+[^\n]*\n\s*4\.\s+[^\n]*\n\s*5\.\s+/m.test(lastTxt);
+          if (isAskingMapsTutorial) {
+            // === TAHAP 2 ON-DEMAND: Customer minta dipandu cara Google Maps -> tampilkan 1-7 LENGKAP SEMUA IKON & LEGA (baris kosong antar nomor) ===
+            const hasAllRequiredIcons =
+              /\[ICO:MAPS\]/.test(lastTxt) &&
+              /\[ICO:REDPIN\]/.test(lastTxt) &&
+              /\[ICO:SHARE\]/.test(lastTxt) &&
+              /\[ICO:COPY\]/.test(lastTxt);
+            const hasVerticalSteps = /(?:^|\n)\s*1\.\s+[^\n]*\n+\s*2\.\s+[^\n]*\n+\s*3\.\s+[^\n]*\n+\s*4\.\s+[^\n]*\n+\s*5\.\s+/m.test(lastTxt);
 
-          if (!hasAllRequiredIcons || !hasVerticalSteps) {
-            // Bersihkan ringkasan mendatar/singkat dari Gemini (mis. "Caranya gampang banget, tinggal buka [ICO:MAPS] Maps → ...") agar tidak dobel!
-            lastTxt = lastTxt
-              .replace(/\n{1,2}(?:\*?Cara(?:nya)?\s+(?:gampang|mudah|kirim|bagikan)[^]*?)$/i, '')
-              .replace(/\s*\([^()]*?(?:tekan|tahan|pin\s*merah|\[ICO:(?:MAPS|CLIP|REDPIN)\])[^()]*?\)/gi, '')
-              .replace(/\s*(?:Atau\s+langsung\s+(?:pakai|ketuk)[^\n]*(?:\[ICO:CLIP\]|Pilih\s*Peta)[^\n]*)$/gim, '')
-              .trim();
+            if (!hasAllRequiredIcons || !hasVerticalSteps) {
+              const spacedDetailedMapsGuide = [
+                'Siap Kak, ini cara paling gampang bagikan titik dari [ICO:MAPS] *Google Maps* _(pastikan Google Maps sudah update di Play Store ya)_:',
+                '',
+                '1. Buka aplikasi [ICO:MAPS] *Google Maps* di HP Kakak.',
+                '',
+                '2. Arahkan peta ke lokasi yang Kakak mau _(lokasi saat ini, titik jemput, warung, atau tujuan/penerima)_.',
+                '',
+                '3. *Perbesar pakai 2 jari* di titik lokasinya.',
+                '',
+                '4. *Tekan & tahan ±2 detik* sampai keluar [ICO:REDPIN] *pin merah ("Pin dipasang")* _(atau tunggu [ICO:BLUEDOT] titik biru jika lokasi sekarang)_.',
+                '',
+                '5. Ketuk ikon [ICO:SHARE] *Bagikan* _(ikon 3 titik bercabang seperti unsur kimia — biasanya ada di kanan atas, tengah, atau bawah layar)_.',
+                '',
+                '6. Ketuk ikon [ICO:COPY] _(ikon kotak bertumpuk)_ untuk menyalin link-nya.',
+                '',
+                '7. Kembali ke sini, lalu *tempel (paste) link-nya di room chat ini* ya Kak 😊'
+              ].join('\n');
+              lastTxt = spacedDetailedMapsGuide;
+            }
+          } else if (!isAskingChromeSetting) {
+            // === TAHAP 1 DEFAULT: Minta titik lokasi dengan SIMPEL, RINGKAS & LEGA (tidak membanjiri 7 langkah!) ===
+            const dumpedLongGuide = /(?:^|\n)\s*4\.\s+.*(?:tekan|tahan|pin\s*merah|bagikan)/im.test(lastTxt) ||
+              /Cara\s*1\s*[—\-–]/i.test(lastTxt);
+            const hasSimpleGuide = /\[ICO:CLIP\]/.test(lastTxt) && /\[ICO:MAPS\]/.test(lastTxt) && /tanya\s+nela|bilang\s+ke\s+nela|kesulitan|bingung/i.test(lastTxt);
 
-            const fullVerticalLocGuide = [
-              'Berikut cara kirim titik lokasinya Kak (pilih salah satu):',
-              '',
-              '*Cara 1 — Lewat aplikasi [ICO:MAPS] Google Maps* _(pastikan aplikasi Google Maps sudah ter-update di Play Store ya)_:',
-              '1. Buka aplikasi [ICO:MAPS] *Google Maps* di HP Kakak.',
-              '2. Arahkan peta ke wilayah lokasi yang Kakak inginkan _(bisa untuk lokasi Kakak saat ini, titik jemput, warung/toko, maupun alamat tujuan/penerima)_.',
-              '3. *Perbesar peta dengan 2 jari* tepat di titik lokasi tersebut berada.',
-              '4. *Tekan dan tahan layar ±2 detik* di titik lokasinya sampai keluar [ICO:REDPIN] *pin merah ("Pin dipasang")* _(atau jika membagikan posisi Kakak saat ini, tunggu muncul [ICO:BLUEDOT] *titik biru*)_.',
-              '5. Ketuk ikon [ICO:SHARE] *Bagikan* _(ikon bercabang 3 titik seperti unsur kimia — biasanya ada di sebelah kanan atas, tengah, atau bagian bawah layar)_.',
-              '6. Ketuk ikon [ICO:COPY] _(ikon kotak bertumpuk)_ untuk menyalin link-nya.',
-              '7. Kembali ke aplikasi NEXT LEVEL, lalu *tempel (paste) link-nya di room chat ini*.',
-              '',
-              '*Cara 2 — Langsung dari kolom ketik di bawah:*',
-              '1. Ketuk ikon lampiran [ICO:CLIP] di sebelah ikon kamera [ICO:CAM].',
-              '2. Pilih *📍 Lokasi Saya* _(untuk posisi sekarang)_ atau *🗺️ Pilih Peta* _(untuk geser pin sendiri ke lokasi tujuan/jemput)_ ya Kak 😊'
-            ].join('\n');
+            if (dumpedLongGuide || !hasSimpleGuide) {
+              // Bersihkan blok tutorial panjang/mendatar dari Gemini lalu pasang panduan Tahap 1 yang ringkas & lega
+              lastTxt = lastTxt
+                .replace(/\n{1,2}(?:\*?(?:Berikut\s+)?Cara(?:nya)?\s+(?:gampang|mudah|kirim|bagikan|1)[^]*?)$/i, '')
+                .replace(/\n{1,2}Ketuk\s+ikon\s+lampiran[^]*?$/i, '')
+                .replace(/\s*\([^()]*?(?:tekan|tahan|pin\s*merah|\[ICO:(?:MAPS|CLIP|REDPIN)\])[^()]*?\)/gi, '')
+                .replace(/\s*(?:Atau\s+langsung\s+(?:pakai|ketuk)[^\n]*(?:\[ICO:CLIP\]|Pilih\s*Peta)[^\n]*)$/gim, '')
+                .trim();
 
-            lastTxt = (lastTxt ? lastTxt + '\n\n' : '') + fullVerticalLocGuide;
+              const simpleAiryLocAsk = [
+                'Ketuk ikon lampiran [ICO:CLIP] di sebelah kamera [ICO:CAM] di bawah, lalu pilih *📍 Lokasi Saya* atau *🗺️ Pilih Peta* (geser pin).',
+                '',
+                '_Catatan:_ Kalau *Lokasi Saya* belum terbaca di HP Kakak _(karena tidak semua HP langsung support & perlu setting izin di Chrome dulu)_, Kakak bisa pakai *🗺️ Pilih Peta*, atau cara paling efektif kirim link dari aplikasi [ICO:MAPS] *Google Maps* lalu tempel di room chat ini.',
+                '',
+                'Kalau ada kesulitan — mau tanya cara bagikan dari Google Maps atau cara setting lokasi di Chrome — tinggal bilang ke Nela aja ya Kak 😊'
+              ].join('\n');
+
+              lastTxt = (lastTxt ? lastTxt + '\n\n' : '') + simpleAiryLocAsk;
+            }
           }
+
+          // Pastikan semua daftar langkah bernomor (3+ langkah) selalu punya jarak baris kosong antar langkah agar lega
+          const stepsInReply = lastTxt.match(/(?:^|\n)\s*\d+\.\s+[^\n]+/g) || [];
+          if (stepsInReply.length >= 3) {
+            lastTxt = lastTxt.replace(/([^\n])\n(\s*\d+\.\s+)/g, '$1\n\n$2');
+          }
+
           rawReplies[lastIdxR] = lastTxt;
           // Jangan memunculkan tombol lokasi inline di dalam bubble -> jaga kesan 100% WhatsApp!
           if (isLocAskAction) finalUiAction = 'none';
