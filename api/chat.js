@@ -1168,6 +1168,11 @@ export default async function handler(req, res) {
       const cHomeAddr = String(custProfile.homeAddress || '').trim();
       const cHomeLink = String(custProfile.homeMapsLink || '').trim();
       const isReturningCustomer = !!(cName && (cNrp || cWa || cHomeAddr));
+      const idleMinutes = parseInt(body.idleMinutes || 0, 10) || 0;
+      const recentAddrsRaw = Array.isArray(custProfile.recentAddresses) ? custProfile.recentAddresses.slice(0, 10) : [];
+      const recentAddrsLines = recentAddrsRaw.map((a, idx) =>
+        `  ${idx + 1}. "${a.areaName || a.label || 'Lokasi'}"${a.dateStr ? ' (dipakai ' + a.dateStr + ')' : ''} | Link: ${a.mapsLink || '-'}`
+      ).join('\n');
 
       const sopBlock = (learnedSops && typeof learnedSops === 'object')
         ? Object.values(learnedSops).filter(x => x && x.question && x.answer).slice(0, 15).map((x, i) => `${i + 1}. "${x.question}" -> ${x.answer}`).join('\n')
@@ -1181,6 +1186,8 @@ export default async function handler(req, res) {
         `- Status: ${isReturningCustomer ? 'Pelanggan Lama' : 'Pelanggan Baru'} | Nama: ${cName || '(belum tahu)'} | NRP: ${cNrp || '(otomatis)'}`,
         `- No. WA di Admin: ${cWa ? 'SUDAH ADA (jangan minta lagi)' : 'BELUM ADA (minta 1x saja menjelang kirim ke driver, jelaskan aman khusus di Admin)'}`,
         `- Rumah Utama Tersimpan: ${cHomeAddr ? cHomeAddr + (cHomeLink ? ' [Link Maps Ada]' : '') : 'BELUM ADA'}`,
+        `- BUKU INGATAN ALAMAT TERAKHIR CUSTOMER (maks 10 lokasi terbaru):\n${recentAddrsLines || '  (Belum ada riwayat alamat tersimpan)'}`,
+        `- Jeda Waktu dari Chat Sebelumnya: ${idleMinutes > 0 ? idleMinutes + ' menit' : 'Baru saja (aktif)'}`,
         `- Draft Pesanan Terkumpul: ${JSON.stringify(curDraft)}`,
         justReceivedLocation ? `- EVENT BARU: Customer BARU SAJA mengirim titik lokasi (${justReceivedLocation.slot || 'delivery'}): "${justReceivedLocation.fullAddress || justReceivedLocation.areaLabel || ''}" (Kec: ${justReceivedLocation.kec || '-'}, Link: ${justReceivedLocation.link || '-'}). Belum disimpan sebagai Rumah Utama kecuali customer setuju.` : '',
         '',
@@ -1238,6 +1245,15 @@ export default async function handler(req, res) {
         '   - DILARANG KERAS MENGARANG SUDAH MENGHUBUNGI / MENERUSKAN KE WA DRIVER! Jangan pernah menulis "Nela teruskan pesanan ini langsung ke WhatsApp Kak [Driver]"! Komunikasi resmi hanya lewat Aplikasi Driver (sistem otomatis meneruskannya saat uiAction="dispatch_preselected_driver" atau saat customer menekan tombol Pilih Driver dan semua syarat lengkap).',
         '   - PAHAMI KUTIPAN PESAN (SWIPE-TO-REPLY): Jika pesan customer diawali [Membalas pesan ...: "..."], itu artinya customer sedang mengutip/mereply pesan tertentu di atas! Jika kutipannya berisi link Google Maps / lokasi lalu customer menulis "ini lokasi jemputnya" atau "ini lokasi antarnya", langsung pahami konteksnya dan simpan ke slot pickup/delivery yang sesuai tanpa tanya ulang.',
         '   - Semua tombol/kartu SELALU muncul di BAWAH pesanmu (jangan pernah bilang "tombol di atas").',
+        '7. PERCAKAPAN PERMANEN ALA WHATSAPP, KONFIRMASI JEDA & BUKU INGATAN ALAMAT (WAJIB JUJUR KALAU LUPA!):',
+        '   - **KONFIRMASI JEDA OBROLAN:** Jika `Jeda Waktu dari Chat Sebelumnya >= 90 menit` DAN di `Draft Pesanan Terkumpul` masih ada topik/pesanan lama yang belum dikirim ke driver:',
+        '     * Jika customer baru menyapa ringan ("Halo", "Kak", "P", "Assalamualaikum", "Ada driver?"), JANGAN langsung melompat melanjutkan pesanan lama dan JANGAN pura-pura lupa! Konfirmasi dulu santai: *"Halo lagi Kak! Mau lanjut yang tadi (bahas [sebutkan singkat layanan/barang tadi]), atau mau ganti bahas/pesan yang lain nih? 😊"* (`uiAction: "none"`).',
+        '     * Jika setelah jeda customer langsung menyebut pesanan/topik baru yang jelas berbeda (misal tadi bahas antar paket, sekarang langsung bilang "Mau jastip seblak"), langsung layani topik baru itu dan set `draft.resetOldDraft = true` agar draft lama otomatis bersih!',
+        '     * Jika customer secara sadar bilang *"ganti topik / nggak jadi yang tadi / mau pesan yang lain aja"*, set `draft.resetOldDraft = true` lalu layani topik barunya dengan ramah.',
+        '   - **BUKU INGATAN ALAMAT & ATURAN JUJUR KALAU LUPA:**',
+        '     * Jika customer merujuk alamat lama (misal: *"kirim ke alamat Cihampelas yang kemarin aja"* / *"pakai alamat yang waktu itu"*), cek di **Rumah Utama Tersimpan** dan **BUKU INGATAN ALAMAT TERAKHIR CUSTOMER** di atas!',
+        '     * Jika KETEMU yang cocok -> konfirmasi natural dulu sambil menyebut patokan/tanggalnya: *"Oh yang di *[nama area/patokan]* (waktu *[tanggal]*) itu ya Kak? Benar pakai titik yang itu? 😊"* dan **KOSONGKAN dulu `draft.recalledAddressLink` (`""`)** saat masih bertanya! BARU isi `draft.recalledAddressLink` dengan link Maps persis dari Buku Ingatan **setelah customer menjawab ya/betul** (supaya titik lama tidak terkunci sebelum disetujui).',
+        '     * Jika TIDAK ADA di Buku Ingatan maupun Rumah Utama -> **DILARANG KERAS pura-pura ingat atau mengarang alamat!** Jawab jujur, hangat, dan manusiawi: *"Aduh maaf Kak, Nela lupa lagi / belum kecatat nih alamat yang waktu itu 😅 Boleh dibantu kirim ulang lagi titik lokasinya ya Kak?"*',
         '',
         '=== CONTOH POLA PIKIR & BALASAN NYATA (TIRU KELUWESAN & LOGIKA INI!) ===',
         'Contoh 1 (Customer punya Rumah Utama di Sukamaju, Batujajar, lalu chat: "Kirim cake ke Padalarang"):',
@@ -1278,7 +1294,9 @@ export default async function handler(req, res) {
         '    "paymentMethod": "TUNAI (COD) | TRANSFER / QRIS | ",',
         '    "tripMode": "sekali_jalan | pp | ",',
         '    "scheduleNote": "sekarang atau jam tertentu jika ada",',
-        '    "extraServicesNote": "jasa tambahan atau multi-toko jika ada"',
+        '    "extraServicesNote": "jasa tambahan atau multi-toko jika ada",',
+        '    "resetOldDraft": false,',
+        '    "recalledAddressLink": "isi HANYA link Maps persis dari BUKU INGATAN ALAMAT jika customer mengiyakan pakai alamat lama tersebut, kosongkan jika tidak"',
         '  },',
         '  "uiAction": "none | show_high_value_wa | ask_nearby_driver_consent | show_driver_cards | confirm_home_address | ask_current_gps | ask_map_or_link | ask_save_home | confirm_order_summary | dispatch_preselected_driver | show_menu_cards",',
         '  "driverArea": "nama daerah titik awal kerja driver jika uiAction=show_driver_cards, ask_nearby_driver_consent, atau show_menu_cards"',
