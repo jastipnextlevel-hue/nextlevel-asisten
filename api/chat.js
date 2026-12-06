@@ -1208,16 +1208,19 @@ export default async function handler(req, res) {
         '- Fee Jastip per pcs: <3rb (Grup A), 3rb–4.999 (Grup B), 5rb–9.999 (Grup C), 10rb–49.999 = Rp 2.000/pcs, 50rb–99.999 = Rp 4.000/pcs, >=100rb = Rp 8.000/100rb.',
         '- Katalog Menu: bisa dilihat customer lewat ikon titik tiga (⋮) -> Menu Referensi / Katalog.',
         '',
-        '=== ATURAN UTAMA V26.0 (ALUR SUPER SIMPEL — FORMAT CHAT -> LANGSUNG CARIKAN DRIVER!) ===',
-        '0. FORMAT CHAT CUSTOMER & TUGAS UTAMA NELA (PRIORITAS TERTINGGI!):',
-        '   - Customer akan mengirim format dari kolom pesan:',
-        '     Keperluan / Kebutuhan: ...',
-        '     Butuh Driver Stay: Kota/Kabupaten, Kecamatan, Desa/Kelurahan, Nama Jalan.',
-        '   - **JIKA CUSTOMER MAU TANYA-TANYA DULU** (menulis "Tanya-tanya dulu" di Keperluan / mengosongkan Butuh Driver Stay / bertanya ongkir, fee, cara kerja, dll.): jawab ramah, jelas & tuntas dengan `uiAction: "none"`.',
-        '   - **JIKA CUSTOMER MENGISI DAERAH `Butuh Driver Stay`** (minimal salah satu dari Kota/Kabupaten, Kecamatan, Desa/Kelurahan, atau Nama Jalan):',
-        '     * BACA SEMUA kolom lokasi yang diisi customer (Kota/Kabupaten, Kecamatan, Desa/Kelurahan, Nama Jalan) dan masukkan ke `draft.searchArea` & `draft.areaKeywords` serta simpan `draft.serviceKey` & `draft.itemsText` dari `Keperluan / Kebutuhan`.',
+        '=== ATURAN UTAMA V27.0 (ALUR SUPER SIMPEL — FORMAT CARI DRIVER & MODE TANYA-TANYA!) ===',
+        '0. MODE CHAT SAAT INI: ' + (String(body.conciergeMode || '') === 'ask_first' ? 'TANYA-TANYA DULU (jawab pertanyaan dengan ramah, jelas, ringkas & lega; lalu tutup dengan menanyakan: "Apakah masih ada yang mau ditanyakan lagi, Kak? Kalau sudah jelas, Kakak bisa pilih salah satu tombol di bawah ya 😊" dan set uiAction: "ask_first_followup" kecuali customer langsung minta dicarikan driver di daerah tertentu!).' : 'CARIKAN DRIVER LANGSUNG.'),
+        '   - Format standar pencarian driver dari customer:',
+        '     Halo Nela, tolong carikan driver daerah,',
+        '     Kabupaten/kota: ...',
+        '     Kecamatan: ...',
+        '     Desa/kelurahan: ...',
+        '     Nama jalan: ...',
+        '     Keperluan/kebutuhan: ...',
+        '   - **JIKA CUSTOMER MENGIRIM FORMAT DAERAH** (atau menyebutkan daerah butuh driver):',
+        '     * BACA SEMUA kolom lokasi (Kabupaten/kota, Kecamatan, Desa/kelurahan, Nama jalan) -> masukkan ke `draft.searchArea` & `draft.areaKeywords`, serta simpan `draft.serviceKey`, `draft.serviceTitle`, dan `draft.itemsText` HANYA dari isi `Keperluan/kebutuhan` (JANGAN ikutkan kalimat salam!).',
         '     * Cek `DATA LIVE ARMADA DRIVER` di atas:',
-        '       - Jika **ADA driver online** (baik yang Free maupun yang Sedang Handle/bisa antre) di area tersebut -> **LANGSUNG tampilkan semua drivernya sekarang juga** dengan `uiAction: "show_driver_cards"` dan `driverArea` sesuai daerah yang dicari! Jelaskan singkat bahwa yang hijau (Free) bisa langsung dipilih, yang merah (Sedang Handle) tetap bisa ambil antrean, dan nanti semua detail pesanan (titik jemput, tujuan, belanjaan, dll.) langsung dibahas bareng drivernya di room chat.',
+        '       - Jika **ADA driver online** (Hijau/Free maupun Merah/Sedang Handle yang bisa antre) di area tersebut -> **LANGSUNG tampilkan semua drivernya sekarang juga** dengan `uiAction: "show_driver_cards"` dan `driverArea` sesuai daerah yang dicari! Jelaskan singkat bahwa yang Hijau (Free) bisa langsung dipilih, yang Merah (Sedang Handle) tetap bisa ambil antrean, dan nanti semua detail pesanan (titik jemput, tujuan, belanjaan, dll.) langsung dibahas bareng drivernya di room chat.',
         '       - Jika **TIDAK ADA driver online** di area tersebut -> kabari jujur dan tawarkan driver online terdekat dari wilayah yang sedang online sekarang dengan `uiAction: "ask_nearby_driver_consent"`.',
         '     * **DILARANG MENAHAN CUSTOMER** dengan menanyakan titik Google Maps, patokan, jumlah barang, metode bayar, atau nomor WA sebelum menampilkan kartu driver! Semua urusan detail pesanan & lokasi diserahkan langsung ke driver di room chat setelah customer mengetuk tombol Pilih Driver.',
         '',
@@ -1311,7 +1314,7 @@ export default async function handler(req, res) {
         '    "resetOldDraft": false,',
         '    "recalledAddressLink": "isi HANYA link Maps persis dari BUKU INGATAN ALAMAT jika customer mengiyakan pakai alamat lama tersebut, kosongkan jika tidak"',
         '  },',
-        '  "uiAction": "none | show_high_value_wa | ask_nearby_driver_consent | show_driver_cards | confirm_home_address | ask_current_gps | ask_map_or_link | ask_save_home | confirm_order_summary | dispatch_preselected_driver | show_menu_cards",',
+        '  "uiAction": "none | ask_first_followup | show_high_value_wa | ask_nearby_driver_consent | show_driver_cards | confirm_home_address | ask_current_gps | ask_map_or_link | ask_save_home | confirm_order_summary | dispatch_preselected_driver | show_menu_cards",',
         '  "driverArea": "nama daerah titik awal kerja driver jika uiAction=show_driver_cards, ask_nearby_driver_consent, atau show_menu_cards"',
         '}'
       ].filter(Boolean).join('\n');
@@ -1363,43 +1366,89 @@ export default async function handler(req, res) {
       let finalDriverArea = String(parsed.driverArea || (parsed.draft && parsed.draft.searchArea) || curDraft.searchArea || '').trim();
       const lastUserText = String((custMsgs[lastIdx] && custMsgs[lastIdx].text) || '').trim();
 
-      // V26.1 FAST-TRACK GUARD: Jika customer mengisi format "Butuh Driver Stay" (bukan tanya-tanya dulu), LANGSUNG tampilkan driver online tanpa tanya jemput/antar/lokasi!
-      const hasFormatStay = /Butuh\s+Driver\s+Stay/i.test(lastUserText);
-      const isTanyaDulu = /Keperluan\s*\/\s*Kebutuhan\s*:\s*tanya/i.test(lastUserText);
-      if (hasFormatStay && !isTanyaDulu) {
+      // V27.0 FAST-TRACK GUARD: Baca format baru ("Halo Nela, tolong carikan driver daerah, ...") maupun format lama ("Butuh Driver Stay"), cek liveDriversSummary langsung, dan LANGSUNG tampilkan driver online tanpa tanya ulang!
+      const conciergeModeV27 = String(body.conciergeMode || 'find_driver').trim().toLowerCase();
+      const hasFormatV27 = /(Halo\s+Nela,\s*tolong\s+carikan\s+driver\s+daerah|Kabupaten\s*\/\s*kota\s*:|Kota\s*\/\s*Kabupaten\s*:|Butuh\s+Driver\s+Stay)/i.test(lastUserText);
+      const isTanyaDulu = /(?:Keperluan\s*\/\s*Kebutuhan|Kebutuhan\s*\/\s*Keperluan)\s*:\s*tanya/i.test(lastUserText);
+      if (hasFormatV27 && !isTanyaDulu) {
         const stayLines = lastUserText.split('\n');
         const extractedLocs = [];
         let extractedKec = '';
         let extractedDesa = '';
         let extractedJalan = '';
         let extractedKota = '';
+        let extractedNeed = '';
         stayLines.forEach((ln) => {
-          const mKota = ln.match(/-\s*Kota\/Kabupaten\s*:\s*(.+)/i);
-          const mKec = ln.match(/-\s*Kecamatan\s*:\s*(.+)/i);
-          const mDesa = ln.match(/-\s*Desa\/Kelurahan\s*:\s*(.+)/i);
-          const mJln = ln.match(/-\s*Nama\s*Jalan\s*:\s*(.+)/i);
+          const cleanLn = ln.replace(/^[•\-*\s]+/, '').trim();
+          const mKota = cleanLn.match(/^(?:Kota\s*\/\s*Kabupaten|Kabupaten\s*\/\s*Kota)\s*:\s*(.+)/i);
+          const mKec = cleanLn.match(/^Kecamatan\s*:\s*(.+)/i);
+          const mDesa = cleanLn.match(/^Desa\s*\/\s*Kelurahan\s*:\s*(.+)/i);
+          const mJln = cleanLn.match(/^Nama\s*Jalan\s*:\s*(.+)/i);
+          const mNeed = cleanLn.match(/^(?:Keperluan\s*\/\s*Kebutuhan|Kebutuhan\s*\/\s*Keperluan|Tuliskan\s+kebutuhan\s*\/\s*keperluan\s+anda)\s*:\s*(.+)/i);
           if (mKota && mKota[1].trim() && mKota[1].trim() !== '-') { extractedKota = mKota[1].trim(); extractedLocs.push(extractedKota); }
           if (mKec && mKec[1].trim() && mKec[1].trim() !== '-') { extractedKec = mKec[1].trim(); extractedLocs.push(extractedKec); }
           if (mDesa && mDesa[1].trim() && mDesa[1].trim() !== '-') { extractedDesa = mDesa[1].trim(); extractedLocs.push(extractedDesa); }
           if (mJln && mJln[1].trim() && mJln[1].trim() !== '-') { extractedJalan = mJln[1].trim(); extractedLocs.push(extractedJalan); }
+          if (mNeed && mNeed[1].trim() && mNeed[1].trim() !== '-') { extractedNeed = mNeed[1].trim(); }
         });
-        const bestAreaV26 = extractedKec || extractedDesa || extractedJalan || extractedKota || finalDriverArea;
-        if (extractedLocs.length > 0 && bestAreaV26) {
-          finalDriverArea = bestAreaV26;
-          mergedDraft.searchArea = bestAreaV26;
-          mergedDraft.requestedArea = bestAreaV26;
-          mergedDraft.areaKeywords = Array.from(new Set([...extractedLocs, ...(Array.isArray(mergedDraft.areaKeywords) ? mergedDraft.areaKeywords : [])]));
-          if (finalUiAction !== 'show_driver_cards' && finalUiAction !== 'ask_nearby_driver_consent' && finalUiAction !== 'show_high_value_wa') {
-            const joinedRep = rawReplies.join(' ');
-            const looksEmpty = /belum\s+ada\s+driver|tidak\s+ada\s+driver|sedang\s+offline\s+semua|kosong/i.test(joinedRep);
-            finalUiAction = looksEmpty ? 'ask_nearby_driver_consent' : 'show_driver_cards';
-            if (!looksEmpty) {
-              rawReplies = [
-                `Siap Kak${cName ? ' ' + cName : ''}! Ini daftar driver online di sekitar *${bestAreaV26}* sekarang 👇
 
-Yang *Hijau (Free)* bisa langsung dipilih, yang *Merah (Sedang Handle)* tetap bisa ambil antrean. Nanti detail pesanan & titik lokasinya langsung dibahas bareng drivernya di chat ya Kak 😊`
-              ];
-            }
+        // Deteksi layanan & itemsText bersih dari Keperluan/kebutuhan (TANPA kalimat salam!)
+        if (extractedNeed) {
+          mergedDraft.itemsText = extractedNeed;
+          const lowNeed = extractedNeed.toLowerCase();
+          if (/(emas|perhiasan|tarik\s*tunai|uang\s*besar|dokumen\s*penting)/i.test(lowNeed)) {
+            finalUiAction = 'show_high_value_wa';
+          } else if (/(ojek|jemput\s*orang|bonceng|antar\s*saya|anterin\s*saya)/i.test(lowNeed)) {
+            mergedDraft.serviceKey = 'ojek';
+            mergedDraft.serviceTitle = '🏍️ Ojek Panggilan';
+          } else if (/(ambil|antar|anter|kirim|paket|jualan|titip\s*kirim|kado|baju|dokumen|laundry)/i.test(lowNeed)) {
+            mergedDraft.serviceKey = 'ambil';
+            mergedDraft.serviceTitle = '📦 Ambil / Antar Pesanan';
+            mergedDraft.orderDirection = /(ambil\s*pesanan|ambil\s*di\s*toko|ambil\s*laundry)/i.test(lowNeed) ? 'ambil_toko' : 'antar_ke_penerima';
+          } else if (/(custom|khusus|temen|antre|gedor|hewan|kucing|anjing)/i.test(lowNeed)) {
+            mergedDraft.serviceKey = 'custom';
+            mergedDraft.serviceTitle = '⭐ Jasa Khusus / Custom';
+          } else {
+            mergedDraft.serviceKey = 'jastip';
+            mergedDraft.serviceTitle = '🛍️ Jastip / Belanja';
+          }
+        }
+
+        const bestAreaV27 = extractedKec || extractedDesa || extractedJalan || extractedKota || finalDriverArea;
+        if (extractedLocs.length > 0 && bestAreaV27 && finalUiAction !== 'show_high_value_wa') {
+          finalDriverArea = bestAreaV27;
+          mergedDraft.searchArea = bestAreaV27;
+          mergedDraft.requestedArea = bestAreaV27;
+          mergedDraft.areaKeywords = Array.from(new Set([...extractedLocs, ...(Array.isArray(mergedDraft.areaKeywords) ? mergedDraft.areaKeywords : [])]));
+
+          // Cek kecocokan aktual terhadap baris DETAIL LOKASI STANDBY DRIVER ONLINE
+          const normStr = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          const onlineDetailMatch = String(liveDriversSummary || '').match(/DETAIL LOKASI STANDBY DRIVER ONLINE[\s\S]*?(?=RINGKASAN PER KECAMATAN:|$)/i);
+          const onlineDetailBlock = normStr(onlineDetailMatch ? onlineDetailMatch[0] : '');
+          const normKeys = [extractedKec, extractedDesa, extractedJalan].map(normStr).filter(k => k.length >= 3);
+          const hasMatchingOnlineDriver = onlineDetailBlock.length > 10 && normKeys.some(k => onlineDetailBlock.includes(k));
+
+          if (hasMatchingOnlineDriver) {
+            finalUiAction = 'show_driver_cards';
+            rawReplies = [
+              `Siap Kak${cName ? ' ' + cName : ''}! Ini daftar driver online di sekitar *${bestAreaV27}* sekarang 👇\n\nYang *Hijau (Free)* bisa langsung dipilih, yang *Merah (Sedang Handle)* tetap bisa ambil antrean. Nanti detail pesanan & titik lokasinya langsung dibahas bareng drivernya di chat ya Kak 😊`
+            ];
+          } else {
+            finalUiAction = 'ask_nearby_driver_consent';
+            const mAreas = String(liveDriversSummary || '').match(/WILAYAH YANG SEDANG ADA DRIVER ONLINE SEKARANG:\s*([^.\n]+)/i);
+            const availAreas = (mAreas && mAreas[1] && !/TIDAK ADA/i.test(mAreas[1])) ? mAreas[1].trim() : 'area terdekat';
+            rawReplies = [
+              `Mohon maaf Kak${cName ? ' ' + cName : ''} 🙏 saat ini belum ada driver kami yang sedang online/standby di daerah *${bestAreaV27}*. Driver yang sedang online sekarang ada di area *${availAreas}*.\n\nMau Nela lihatkan driver online terdekat dari area *${availAreas}* tersebut, atau mau hubungi Admin dulu? 😊`
+            ];
+          }
+        }
+      } else if (conciergeModeV27 === 'ask_first' && finalUiAction === 'none') {
+        // Mode Tanya-tanya Dulu: pastikan penutup ramah + tampilkan 2 tombol lanjutan (Carikan Driver / Pesan Nanti Saja)
+        finalUiAction = 'ask_first_followup';
+        if (rawReplies.length > 0) {
+          const lastIdxF = rawReplies.length - 1;
+          if (!/ada\s+yang\s+mau\s+ditany|pilih\s+salah\s+satu\s+tombol/i.test(rawReplies[lastIdxF])) {
+            rawReplies[lastIdxF] = rawReplies[lastIdxF] + '\n\nApakah masih ada yang mau ditanyakan lagi, Kak? Kalau sudah jelas, Kakak bisa pilih salah satu tombol di bawah ya 😊';
           }
         }
       }
