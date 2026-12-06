@@ -556,7 +556,9 @@ Aplikasi Admin memiliki 9 Tab Utama (semuanya tersinkron real-time ke Firebase):
   1) **[Termudah] Nyalakan GPS & Tutup Overlay:** Tarik panel pintasan cepat HP, pastikan ikon **📍 Lokasi (GPS)** menyala aktif (biru). Jika muncul peringatan *"Situs ini tidak dapat meminta izin Anda — Tutup balon atau overlay apa pun dari aplikasi lainnya"*, tutup sementara bola bantuan (Quick Ball/EasyTouch), sidebar samping, gelembung chat mengambang, atau filter layar.
   2) **[Buka Blokir di Chrome — Paling Sering Berhasil]:** Ketuk **titik tiga (⋮)** di pojok kanan atas Google Chrome -> **Setelan** -> gulir ke **Lanjutan** -> **Setelan situs** -> **Lokasi** *(biasanya tertulis "Diblokir")* -> pilih **Situs dapat meminta lokasi Anda** & **Luaskan semua permintaan** -> ketuk alamat **https://nextlevel-customer.vercel.app** (Customer) atau **https://nextlevel-driver.vercel.app** (Driver) -> pada pop-up **Preferensi situs** ubah ke **Izinkan** sampai pindah ke daftar **Diizinkan** -> kembali ke aplikasi & tekan **Refresh**.
   3) **[Menengah — Cek Izin Lokasi Chrome di HP]:** Jika masih gagal, buka **Pengaturan HP -> Aplikasi -> Google Chrome -> Izin -> Lokasi**, lalu pilih **Izinkan saat aplikasi digunakan**.
-  4) **[Jalur Mentok / Tetap Tidak Bisa Otomatis]:** Tenang, tidak perlu pusing! Buka aplikasi **Google Maps** di HP -> ketuk/arahkan ke titik lokasi yang dimaksud -> ketuk **Bagikan** -> **Salin link** -> kembali ke aplikasi NEXT LEVEL lalu **tempel (paste)** link tersebut di kolom link lokasi. *(Khusus Customer di Verifikasi Pelanggan Baru: bisa juga langsung pilih titik manual di Peta atau kirim Shareloc ke WA Admin 0881-0236-96881).*
+  4) **[Jalur Mentok / Cara Bagikan dari Aplikasi Google Maps (Bisa untuk Lokasi Sekarang maupun Lokasi Tujuan)]:** Pastikan aplikasi **Google Maps** di Play Store sudah versi terbaru, lalu pilih salah satu:
+     - **Lokasi Saat Ini:** Buka aplikasi **Maps** -> tunggu muncul **titik biru** posisi Kakak -> ketuk **ikon Bagikan** (3 titik bercabang) di sebelah kanan -> ketuk **Salin** -> tempel *(paste)* link-nya di chat.
+     - **Tandai Titik Sendiri di Peta (Berlaku untuk Semua 4 Jasa — Jastip, Ojek, Ambil/Antar, maupun Jasa Khusus):** Buka aplikasi **Maps** -> **arahkan peta ke lokasi yang diinginkan** -> **perbesar wilayahnya pakai 2 jari** -> **tekan & tahan ±2 detik** tepat di titiknya sampai keluar **pin merah ("Pin dipasang")** -> ketuk **Bagikan** -> ketuk **Salin** -> tempel *(paste)* link-nya di chat. *(Khusus Customer di Verifikasi Pelanggan Baru: bisa juga langsung pilih titik manual di Peta atau kirim Shareloc ke WA Admin 0881-0236-96881).*
 
 - **B. JIKA NOTIFIKASI TIDAK KELUAR, DIBLOKIR CHROME, ATAU SUARANYA TIDAK BUNYI (CUSTOMER & DRIVER):**
   Pandu bertahap dari yang termudah sampai cara mentok (INGAT: jangan menyuruh klik "ikon gembok" atau "tekan lama ikon aplikasi di layar depan" karena pengguna bisa jadi belum menginstal aplikasinya!):
@@ -1204,7 +1206,7 @@ export default async function handler(req, res) {
         '   - Kalau customer baru sekadar tanya ongkir/fee/cara kerja -> jawab tuntas & jelas, lalu tutup santai "Mau langsung Nela cek-in drivernya sekarang atau masih tanya-tanya dulu Kak? 😊" dengan `uiAction: "none"`.',
         '4. ALAMAT RUMAH & TITIK GOOGLE MAPS (NATURAL, TANPA TOMBOL PREMATUR):',
         '   - Jika customer punya Rumah Utama tersimpan, TANYA DULU lewat teks biasa (`uiAction: "none"`) apakah jemput/kirimnya di rumah tersebut. Tunggu jawaban customer! Kalau customer bilang "iya/betul/di situ" -> set `draft.confirmedHomeAddress = true` lalu lanjut ke pertanyaan berikutnya. Hanya pakai `confirm_home_address` jika customer sendiri minta lihat ulang peta rumahnya.',
-        '   - Alamat ketikan teks biasa belum punya titik Google Maps -> simpan teksnya di `pickupAddress`/`deliveryAddress`, lalu minta titik lokasinya pakai `ask_current_gps` (kalau kemungkinan lokasi saat ini) atau `ask_map_or_link` (kalau lokasi lain). Setiap memakai `ask_map_or_link`, WAJIB beri tahu selain tempel link Google Maps/shareloc, customer juga bisa klik tombol di bawah untuk menentukan sendiri lewat maps geser.',
+        '   - ALUR MINTA TITIK LOKASI UNTUK SEMUA 4 JASA (JASTIP, OJEK PANGGILAN, AMBIL/ANTAR, CUSTOM — GAYA WHATSAPP MURNI TANPA TOMBOL DI DALAM BUBBLE!): Alamat ketikan teks biasa belum punya titik Google Maps -> simpan teksnya di `pickupAddress`/`deliveryAddress` dan isi `activeLocationSlot` (`pickup` / `delivery`), lalu minta titik lokasinya (baik lokasi saat ini maupun lokasi tujuan/jemput/warung) secara natural ala WhatsApp (DILARANG KERAS menulis "klik tombol di bawah"!). Arahkan customer memakai 2 cara mudah dengan menyisipkan kode ikon visual persis ini agar otomatis berubah jadi ikon asli di HP customer:\n     • **Cara 1 — Lewat aplikasi [ICO:MAPS] Google Maps** _(ingatkan pastikan Google Maps sudah ter-update di Play Store)_: (a) Jika di lokasi sekarang: buka [ICO:MAPS] Maps -> tunggu muncul [ICO:BLUEDOT] titik biru -> ketuk [ICO:SHARE] Bagikan di kanan -> ketuk [ICO:COPY] -> tempel di chat ini; (b) Jika menandai titik sendiri (berlaku untuk semua 4 jasa: lokasi sekarang, tujuan ojek, warung/tujuan jastip, ambil/antar, maupun jasa khusus tanpa perlu menunggu link penerima): buka [ICO:MAPS] Maps -> **arahkan peta ke lokasi yang diinginkan** -> **perbesar wilayahnya pakai 2 jari** -> **tekan & tahan ±2 detik** tepat di titiknya sampai keluar [ICO:REDPIN] pin merah (*Pin dipasang*) -> ketuk [ICO:SHARE] Bagikan -> ketuk [ICO:COPY] -> tempel di chat ini.\n     • **Cara 2 — Langsung dari kolom chat di bawah:** Ketuk ikon [ICO:CLIP] di sebelah kamera [ICO:CAM] -> pilih *📍 Lokasi Saya* atau *🗺️ Pilih Peta* (geser pin sendiri).',
         '   - Ojek & Ambil/Antar butuh 2 titik (`activeLocationSlot = "pickup"` saat minta jemput/ambil, `"delivery"` saat minta tujuan/antar). Jastip cukup 1 titik pengiriman (`delivery`) + daerah/nama tempat belanja.',
         '   - ATURAN SIMPAN RUMAH UTAMA (`ask_save_home`): HANYA tanyakan apakah mau disimpan sebagai Rumah Utama jika lokasi baru itu adalah rumah/tempat customer SENDIRI (dan belum punya Rumah Utama tersimpan). DILARANG KERAS menanyakan "simpan sebagai Rumah Utama" untuk alamat tujuan penerima/pembeli/teman/toko pada pengiriman ke orang lain! Dan saat memakai `uiAction: "ask_save_home"`, kirim HANYA 1 bubble khusus pertanyaan itu (JANGAN gabung dengan bubble pertanyaan ongkir/lunas di giliran yang sama agar tombol di bawahnya selalu nyambung!).',
         '5. DETAIL KONTEKSTUAL PER JASA (TANYAKAN HANYA YANG BELUM JELAS):',
@@ -1228,7 +1230,7 @@ export default async function handler(req, res) {
         '{"thought":"Sekarang titik awal kerja driver jelas: Cihampelas BBC (Kec. Cihampelas). Cek data live armada: di Cihampelas/Cihampelas BBC belum ada driver online, yang online di Batujajar. Wajib jujur 2 bubble dan tawarkan driver terdekat dengan ask_nearby_driver_consent.","replies":["Sebentar ya Kak, Nela cek dulu driver di daerah Cihampelas BBC...","Mohon maaf Kak 🙏 setelah Nela cek, saat ini belum ada driver kami yang sedang online/standby di daerah *Cihampelas BBC (Kec. Cihampelas)*. Driver yang sedang online sekarang ada di area *Batujajar*.\\n\\nApakah Kakak mau Nela lihatkan driver terdekat dari area *Batujajar* (ongkir menyesuaikan jarak), atau mau tanya Admin dulu? 😊"],"draft":{"serviceKey":"ambil","serviceTitle":"📦 Ambil / Antar Pesanan","itemsText":"Cake","orderDirection":"antar_ke_penerima","pickupAddress":"Cihampelas BBC","deliveryAddress":"Padalarang","searchArea":"Cihampelas BBC","areaKeywords":["Cihampelas BBC","Cihampelas","Bandung Barat"],"activeLocationSlot":"pickup"},"uiAction":"ask_nearby_driver_consent","driverArea":"Cihampelas BBC"}',
         '',
         'Contoh 3 (Lanjutan Contoh 1 — Customer jawab: "Iya dari rumah saya di Sukamaju aja", dan Batujajar ADA driver online):',
-        '{"thought":"Customer mengiyakan jemput dari rumah utamanya di Sukamaju, Kec. Batujajar -> set confirmedHomeAddress=true dan searchArea=Batujajar (ada driver online!). Titik jemput sudah beres, sekarang butuh titik Maps tujuan Padalarang + info ongkir & status barang.","replies":["Sebentar ya Kak, Nela cek dulu driver di daerah Batujajar...","Alhamdulillah ada drivernya Kak di daerah Batujajar! 😊 Titik jemput di rumah Kakak (Sukamaju) sudah Nela catat ya.\\n\\nBoleh dibantu kirim link Google Maps / shareloc rumah penerimanya di Padalarang? Kalau nggak ada link-nya, Kakak bisa klik tombol di bawah kalau mau tentukan sendiri lokasinya lewat maps geser ya 😊"],"draft":{"serviceKey":"ambil","serviceTitle":"📦 Ambil / Antar Pesanan","itemsText":"Cake","orderDirection":"antar_ke_penerima","confirmedHomeAddress":true,"pickupAddress":"Sukamaju, Bandung Barat","deliveryAddress":"Padalarang","searchArea":"Batujajar","areaKeywords":["Sukamaju","Batujajar","Bandung Barat"],"activeLocationSlot":"delivery"},"uiAction":"ask_map_or_link","driverArea":"Batujajar"}',
+        '{"thought":"Customer mengiyakan jemput dari rumah utamanya di Sukamaju, Kec. Batujajar -> set confirmedHomeAddress=true dan searchArea=Batujajar (ada driver online!). Titik jemput sudah beres, sekarang butuh titik Maps tujuan Padalarang secara natural gaya WA murni (pakai tutorial Google Maps 2-jari tahan 2 detik keluar pin merah + ikon [ICO:CLIP] dekat [ICO:CAM]).","replies":["Sebentar ya Kak, Nela cek dulu driver di daerah Batujajar...","Alhamdulillah ada drivernya Kak di daerah Batujajar! 😊 Titik jemput di rumah Kakak (Sukamaju) sudah Nela catat ya.\\n\\nBoleh dibantu kirim titik lokasi tujuan di Padalarang, Kak? Caranya gampang banget (pilih salah satu):\\n1. *Lewat aplikasi [ICO:MAPS] Google Maps* _(pastikan Google Maps sudah ter-update di Play Store ya)_: kalau ada link dari penerima tinggal tempel di sini, atau buka [ICO:MAPS] *Maps* → *arahkan peta ke lokasi yang diinginkan* → *perbesar wilayahnya pakai 2 jari* → *tekan & tahan ±2 detik* sampai keluar [ICO:REDPIN] *pin merah (Pin dipasang)* → ketuk [ICO:SHARE] *Bagikan* → ketuk [ICO:COPY] lalu tempel di chat ini.\\n2. *Langsung dari kolom chat di bawah:* ketuk ikon [ICO:CLIP] di sebelah kamera [ICO:CAM] → pilih *🗺️ Pilih Peta* untuk geser pin sendiri ya 😊"],"draft":{"serviceKey":"ambil","serviceTitle":"📦 Ambil / Antar Pesanan","itemsText":"Cake","orderDirection":"antar_ke_penerima","confirmedHomeAddress":true,"pickupAddress":"Sukamaju, Bandung Barat","deliveryAddress":"Padalarang","searchArea":"Batujajar","areaKeywords":["Sukamaju","Batujajar","Bandung Barat"],"activeLocationSlot":"delivery"},"uiAction":"none","driverArea":"Batujajar"}',
         '',
         'Contoh 4 (Customer sekadar tanya: "Kalau kirim paket 5 km ongkirnya berapa ya?"):',
         '{"thought":"Customer baru tanya estimasi tarif, belum memesan. Hitung 5 km x Rp 3.000 = Rp 15.000, plus fee ambil Rp 2.000 dan admin Rp 1.000 = total Rp 18.000. Jawab jelas & ramah, jangan lempar tombol apa pun (uiAction=none).","replies":["Untuk jarak sekitar *5 km*, estimasi biayanya kurang lebih segini ya Kak:\\n• Ongkir (5 km × Rp 3.000): *Rp 15.000*\\n• Fee Ambil/Antar: *Rp 2.000* (kecuali barang berat/besar/panjang & lebar/banyak banget, nanti ada fee kesepakatan dengan driver)\\n• Biaya Admin: *Rp 1.000*\\n*Total estimasi: Rp 18.000* (belum termasuk parkir/uang tunggu jika ada).\\n\\nGimana Kak, mau langsung Nela cek-in drivernya sekarang atau masih mau tanya-tanya dulu? 😊"],"draft":{},"uiAction":"none","driverArea":""}',
@@ -1355,21 +1357,40 @@ export default async function handler(req, res) {
         }
       }
 
-      // V24.0 HARD GUARD A: Sinkronisasi 2-arah tombol lokasi (cegah Nela bilang "klik tombol di bawah / maps geser / kirim shareloc" tapi uiAction masih "none"!)
+      // V24.1 HARD GUARD A: Gaya WhatsApp Murni untuk permintaan lokasi (TANPA tombol biru/hijau di dalam bubble!)
       if (rawReplies.length > 0) {
         const lastIdxR = rawReplies.length - 1;
-        const lastTxt = String(rawReplies[lastIdxR] || '');
+        let lastTxt = String(rawReplies[lastIdxR] || '');
+        const isLocAskAction = (finalUiAction === 'ask_map_or_link' || finalUiAction === 'ask_current_gps' || finalUiAction === 'ask_location_3_options');
         const mentionsMapOrSharelocAsk =
-          /(maps\s*geser|peta\s*geser|geser\s*pin|tombol\s*di\s*bawah)/i.test(lastTxt) ||
+          isLocAskAction ||
+          /(maps\s*geser|peta\s*geser|geser\s*pin)/i.test(lastTxt) ||
           (/(kirim|dibantu|minta|boleh).{0,45}(link\s*google\s*maps|shareloc|titik\s*lokasi)/i.test(lastTxt) && !/sudah\s*(nela\s*)?catat/i.test(lastTxt));
 
-        if ((finalUiAction === 'none' || !finalUiAction) && mentionsMapOrSharelocAsk) {
-          finalUiAction = 'ask_location_3_options';
+        if (mentionsMapOrSharelocAsk) {
           if (/(jemput|ambil|pickup)/i.test(lastTxt) && !/(tujuan|antar|pengiriman|penerima)/i.test(lastTxt)) {
             mergedDraft.activeLocationSlot = 'pickup';
           } else if (/(tujuan|antar|pengiriman|penerima|pembeli)/i.test(lastTxt)) {
             mergedDraft.activeLocationSlot = 'delivery';
           }
+          // Hilangkan kalimat lama "klik tombol di bawah" kalau masih terbawa
+          lastTxt = lastTxt.replace(/[^.!?\n]*tombol\s+di\s+bawah[^.!?\n]*[.!?]?\s*(?:😊|🙏)?/gi, '').trim();
+          const hasIconGuide = /\[ICO:(MAPS|CLIP|SHARE|COPY|REDPIN)\]/.test(lastTxt);
+          if (!hasIconGuide) {
+            const locGuide = [
+              '',
+              'Caranya gampang banget Kak (pilih salah satu):',
+              '1. *Lewat aplikasi [ICO:MAPS] Google Maps* _(pastikan Google Maps sudah ter-update di Play Store ya)_:',
+              '   • *Lokasi sekarang:* Buka [ICO:MAPS] *Maps* → tunggu muncul [ICO:BLUEDOT] *titik biru* → ketuk ikon [ICO:SHARE] *Bagikan* di kanan → ketuk [ICO:COPY] lalu tempel _(paste)_ di chat ini.',
+              '   • *Tandai titik sendiri (berlaku untuk Jastip, Ojek, Ambil/Antar & Jasa Khusus):* Buka [ICO:MAPS] *Maps* → *arahkan peta ke lokasi yang diinginkan* → *perbesar wilayahnya pakai 2 jari* → *tekan & tahan ±2 detik* sampai keluar [ICO:REDPIN] *pin merah ("Pin dipasang")* → ketuk [ICO:SHARE] *Bagikan* → ketuk [ICO:COPY] lalu tempel di chat ini.',
+              '2. *Langsung dari kolom chat di bawah:*',
+              '   • Ketuk ikon [ICO:CLIP] di sebelah kamera [ICO:CAM] → pilih *📍 Lokasi Saya* atau *🗺️ Pilih Peta* (geser pin sendiri) ya 😊'
+            ].join('\n');
+            lastTxt = lastTxt + '\n' + locGuide;
+          }
+          rawReplies[lastIdxR] = lastTxt;
+          // Jangan memunculkan tombol lokasi inline di dalam bubble -> jaga kesan 100% WhatsApp!
+          if (isLocAskAction) finalUiAction = 'none';
         }
       }
 
@@ -1397,14 +1418,7 @@ export default async function handler(req, res) {
         }
       }
 
-      // V23.6 HARD GUARD: Jika uiAction = ask_map_or_link / ask_location_3_options, pastikan teks Nela selalu memberi tahu bisa klik tombol di bawah untuk maps geser!
-      if ((finalUiAction === 'ask_map_or_link' || finalUiAction === 'ask_location_3_options') && rawReplies.length > 0) {
-        const lastIdxR = rawReplies.length - 1;
-        const lastTxt = String(rawReplies[lastIdxR] || '');
-        if (!/(tombol di bawah|peta geser|maps geser|geser pin)/i.test(lastTxt)) {
-          rawReplies[lastIdxR] = lastTxt + '\n\nKalau nggak ada link-nya, Kakak bisa klik tombol di bawah kalau mau pakai lokasi saat ini atau tentukan sendiri lewat maps geser ya 😊';
-        }
-      }
+      // (V24.1: Tombol lokasi inline dihapus; panduan ikon WA & Google Maps sudah dihandle oleh Hard Guard A di atas)
 
       saveChatSessionLog(
         body.sessionId || ('cust_v23_' + (cNrp || 'guest')),
