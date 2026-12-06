@@ -1206,7 +1206,7 @@ export default async function handler(req, res) {
         '   - Jika customer punya Rumah Utama tersimpan, TANYA DULU lewat teks biasa (`uiAction: "none"`) apakah jemput/kirimnya di rumah tersebut. Tunggu jawaban customer! Kalau customer bilang "iya/betul/di situ" -> set `draft.confirmedHomeAddress = true` lalu lanjut ke pertanyaan berikutnya. Hanya pakai `confirm_home_address` jika customer sendiri minta lihat ulang peta rumahnya.',
         '   - Alamat ketikan teks biasa belum punya titik Google Maps -> simpan teksnya di `pickupAddress`/`deliveryAddress`, lalu minta titik lokasinya pakai `ask_current_gps` (kalau kemungkinan lokasi saat ini) atau `ask_map_or_link` (kalau lokasi lain). Setiap memakai `ask_map_or_link`, WAJIB beri tahu selain tempel link Google Maps/shareloc, customer juga bisa klik tombol di bawah untuk menentukan sendiri lewat maps geser.',
         '   - Ojek & Ambil/Antar butuh 2 titik (`activeLocationSlot = "pickup"` saat minta jemput/ambil, `"delivery"` saat minta tujuan/antar). Jastip cukup 1 titik pengiriman (`delivery`) + daerah/nama tempat belanja.',
-        '   - Jika EVENT BARU customer kirim lokasi baru yang belum jadi Rumah Utama -> sebutkan alamat lengkapnya lalu tanya mau disimpan jadi Rumah Utama (`uiAction: "ask_save_home"`).',
+        '   - ATURAN SIMPAN RUMAH UTAMA (`ask_save_home`): HANYA tanyakan apakah mau disimpan sebagai Rumah Utama jika lokasi baru itu adalah rumah/tempat customer SENDIRI (dan belum punya Rumah Utama tersimpan). DILARANG KERAS menanyakan "simpan sebagai Rumah Utama" untuk alamat tujuan penerima/pembeli/teman/toko pada pengiriman ke orang lain! Dan saat memakai `uiAction: "ask_save_home"`, kirim HANYA 1 bubble khusus pertanyaan itu (JANGAN gabung dengan bubble pertanyaan ongkir/lunas di giliran yang sama agar tombol di bawahnya selalu nyambung!).',
         '5. DETAIL KONTEKSTUAL PER JASA (TANYAKAN HANYA YANG BELUM JELAS):',
         '   - **Jastip**: pastikan nama barang & **jumlahnya** (berapa bungkus/porsi/pcs). Jangan bilang "alamat warungnya", cukup "daerah mana jastipnya". Kalau belanja tampak >Rp 50rb, tanyakan COD/Transfer.',
         '   - **Ambil / Antar Pesanan**: bedakan arah (`ambil_toko` vs `antar_ke_penerima`). Pastikan: (a) ongkir dibayar pengirim atau penerima (COD)? (b) barang sudah lunas atau driver nalangin/titip tagih?',
@@ -1355,12 +1355,54 @@ export default async function handler(req, res) {
         }
       }
 
-      // V23.6 HARD GUARD: Jika uiAction = ask_map_or_link, pastikan teks Nela selalu memberi tahu bisa klik tombol di bawah untuk maps geser!
-      if (finalUiAction === 'ask_map_or_link' && rawReplies.length > 0) {
+      // V24.0 HARD GUARD A: Sinkronisasi 2-arah tombol lokasi (cegah Nela bilang "klik tombol di bawah / maps geser / kirim shareloc" tapi uiAction masih "none"!)
+      if (rawReplies.length > 0) {
+        const lastIdxR = rawReplies.length - 1;
+        const lastTxt = String(rawReplies[lastIdxR] || '');
+        const mentionsMapOrSharelocAsk =
+          /(maps\s*geser|peta\s*geser|geser\s*pin|tombol\s*di\s*bawah)/i.test(lastTxt) ||
+          (/(kirim|dibantu|minta|boleh).{0,45}(link\s*google\s*maps|shareloc|titik\s*lokasi)/i.test(lastTxt) && !/sudah\s*(nela\s*)?catat/i.test(lastTxt));
+
+        if ((finalUiAction === 'none' || !finalUiAction) && mentionsMapOrSharelocAsk) {
+          finalUiAction = 'ask_location_3_options';
+          if (/(jemput|ambil|pickup)/i.test(lastTxt) && !/(tujuan|antar|pengiriman|penerima)/i.test(lastTxt)) {
+            mergedDraft.activeLocationSlot = 'pickup';
+          } else if (/(tujuan|antar|pengiriman|penerima|pembeli)/i.test(lastTxt)) {
+            mergedDraft.activeLocationSlot = 'delivery';
+          }
+        }
+      }
+
+      // V24.0 HARD GUARD B: Blokir `ask_save_home` jika lokasi yang baru dikirim adalah alamat tujuan penerima/pembeli/orang lain, dan pastikan tombol selalu menempel tepat di bawah pertanyaan Rumah Utama!
+      if (finalUiAction === 'ask_save_home' || rawReplies.some(r => /simpan\s+sebagai\s+(salah\s+satu\s+)?rumah\s+utama/i.test(r))) {
+        const isThirdPartyDest =
+          (justReceivedLocation && justReceivedLocation.slot === 'delivery' && (mergedDraft.serviceKey === 'ambil' || mergedDraft.orderDirection === 'antar_ke_penerima' || mergedDraft.orderDirection === 'titip_kirim')) ||
+          (!!cHomeAddr && justReceivedLocation && justReceivedLocation.slot === 'delivery');
+
+        if (isThirdPartyDest) {
+          if (finalUiAction === 'ask_save_home') finalUiAction = 'none';
+          rawReplies = rawReplies.map(r =>
+            r.replace(/[^.!?\n]*simpan\s+sebagai\s+(?:salah\s+satu\s+)?rumah\s+utama[^.!?\n]*[?!.]?\s*(?:😊|🙏)?/gi, '').trim()
+          ).filter(Boolean);
+          if (rawReplies.length === 0) {
+            rawReplies = ['Siap Kak, titik lokasi tujuannya sudah Nela catat ya! 😊'];
+          }
+        } else if (finalUiAction === 'ask_save_home' && rawReplies.length > 1) {
+          // Pastikan bubble yang bertanya "simpan sebagai Rumah Utama" berada di paling akhir (agar tombol hijau/putih nempel persis di bawah pertanyaannya!)
+          const homeQIdx = rawReplies.findIndex(r => /rumah\s+utama/i.test(r));
+          if (homeQIdx >= 0 && homeQIdx !== rawReplies.length - 1) {
+            const [homeQBubble] = rawReplies.splice(homeQIdx, 1);
+            rawReplies.push(homeQBubble);
+          }
+        }
+      }
+
+      // V23.6 HARD GUARD: Jika uiAction = ask_map_or_link / ask_location_3_options, pastikan teks Nela selalu memberi tahu bisa klik tombol di bawah untuk maps geser!
+      if ((finalUiAction === 'ask_map_or_link' || finalUiAction === 'ask_location_3_options') && rawReplies.length > 0) {
         const lastIdxR = rawReplies.length - 1;
         const lastTxt = String(rawReplies[lastIdxR] || '');
         if (!/(tombol di bawah|peta geser|maps geser|geser pin)/i.test(lastTxt)) {
-          rawReplies[lastIdxR] = lastTxt + '\n\nKalau nggak ada link-nya, Kakak bisa klik tombol di bawah kalau mau tentukan sendiri lokasinya melalui maps geser ya 😊';
+          rawReplies[lastIdxR] = lastTxt + '\n\nKalau nggak ada link-nya, Kakak bisa klik tombol di bawah kalau mau pakai lokasi saat ini atau tentukan sendiri lewat maps geser ya 😊';
         }
       }
 
