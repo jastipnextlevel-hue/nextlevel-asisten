@@ -1363,28 +1363,45 @@ export default async function handler(req, res) {
       let finalDriverArea = String(parsed.driverArea || (parsed.draft && parsed.draft.searchArea) || curDraft.searchArea || '').trim();
       const lastUserText = String((custMsgs[lastIdx] && custMsgs[lastIdx].text) || '').trim();
 
-      // V23.7 HARD GUARD: Cegah cek driver di TUJUAN ANTAR kalau daerah JEMPUT/ASAL barang belum diketahui!
-      const isDeliveryOrderNoPickup =
-        (mergedDraft.serviceKey === 'ambil' || mergedDraft.serviceKey === 'ojek' || mergedDraft.orderDirection === 'antar_ke_penerima') &&
-        !curDraft.pickupAddress && !curDraft.pickupMapsLink && !curDraft.searchArea &&
-        !mergedDraft.pickupAddress && !mergedDraft.confirmedHomeAddress &&
-        /\b(kirim|antar|anterin|nganter|ngirim|ke)\b/i.test(lastUserText) &&
-        !/\b(dari|jemputnya|ambilnya|di rumah)\b/i.test(lastUserText);
+      // V26.1 FAST-TRACK GUARD: Jika customer mengisi format "Butuh Driver Stay" (bukan tanya-tanya dulu), LANGSUNG tampilkan driver online tanpa tanya jemput/antar/lokasi!
+      const hasFormatStay = /Butuh\s+Driver\s+Stay/i.test(lastUserText);
+      const isTanyaDulu = /Keperluan\s*\/\s*Kebutuhan\s*:\s*tanya/i.test(lastUserText);
+      if (hasFormatStay && !isTanyaDulu) {
+        const stayLines = lastUserText.split('\n');
+        const extractedLocs = [];
+        let extractedKec = '';
+        let extractedDesa = '';
+        let extractedJalan = '';
+        let extractedKota = '';
+        stayLines.forEach((ln) => {
+          const mKota = ln.match(/-\s*Kota\/Kabupaten\s*:\s*(.+)/i);
+          const mKec = ln.match(/-\s*Kecamatan\s*:\s*(.+)/i);
+          const mDesa = ln.match(/-\s*Desa\/Kelurahan\s*:\s*(.+)/i);
+          const mJln = ln.match(/-\s*Nama\s*Jalan\s*:\s*(.+)/i);
+          if (mKota && mKota[1].trim() && mKota[1].trim() !== '-') { extractedKota = mKota[1].trim(); extractedLocs.push(extractedKota); }
+          if (mKec && mKec[1].trim() && mKec[1].trim() !== '-') { extractedKec = mKec[1].trim(); extractedLocs.push(extractedKec); }
+          if (mDesa && mDesa[1].trim() && mDesa[1].trim() !== '-') { extractedDesa = mDesa[1].trim(); extractedLocs.push(extractedDesa); }
+          if (mJln && mJln[1].trim() && mJln[1].trim() !== '-') { extractedJalan = mJln[1].trim(); extractedLocs.push(extractedJalan); }
+        });
+        const bestAreaV26 = extractedKec || extractedDesa || extractedJalan || extractedKota || finalDriverArea;
+        if (extractedLocs.length > 0 && bestAreaV26) {
+          finalDriverArea = bestAreaV26;
+          mergedDraft.searchArea = bestAreaV26;
+          mergedDraft.requestedArea = bestAreaV26;
+          mergedDraft.areaKeywords = Array.from(new Set([...extractedLocs, ...(Array.isArray(mergedDraft.areaKeywords) ? mergedDraft.areaKeywords : [])]));
+          if (finalUiAction !== 'show_driver_cards' && finalUiAction !== 'ask_nearby_driver_consent' && finalUiAction !== 'show_high_value_wa') {
+            const joinedRep = rawReplies.join(' ');
+            const looksEmpty = /belum\s+ada\s+driver|tidak\s+ada\s+driver|sedang\s+offline\s+semua|kosong/i.test(joinedRep);
+            finalUiAction = looksEmpty ? 'ask_nearby_driver_consent' : 'show_driver_cards';
+            if (!looksEmpty) {
+              rawReplies = [
+                `Siap Kak${cName ? ' ' + cName : ''}! Ini daftar driver online di sekitar *${bestAreaV26}* sekarang 👇
 
-      if (isDeliveryOrderNoPickup && (finalUiAction === 'ask_nearby_driver_consent' || finalUiAction === 'show_driver_cards')) {
-        const destHint = mergedDraft.deliveryAddress || finalDriverArea || 'tujuan tersebut';
-        mergedDraft.deliveryAddress = destHint;
-        mergedDraft.searchArea = '';
-        mergedDraft.areaKeywords = [];
-        mergedDraft.activeLocationSlot = 'pickup';
-        finalUiAction = 'none';
-        finalDriverArea = '';
-        const homeOffer = cHomeAddr
-          ? `dari rumah Kakak yang di *${cHomeAddr}*, dari *${destHint}* juga, atau dari daerah lain`
-          : `dari *${destHint}* juga atau dari daerah lain (misal Batujajar / Cihampelas / lainnya)`;
-        rawReplies = [
-          `Siap Kak${cName ? ' ' + cName : ''}! Untuk pengantaran ke *${destHint}* ini, barangnya nanti mau dijemput ${homeOffer} ya Kak? Biar Nela cek-in driver yang paling dekat sama titik jemputnya 😊`
-        ];
+Yang *Hijau (Free)* bisa langsung dipilih, yang *Merah (Sedang Handle)* tetap bisa ambil antrean. Nanti detail pesanan & titik lokasinya langsung dibahas bareng drivernya di chat ya Kak 😊`
+              ];
+            }
+          }
+        }
       }
 
       // V23.5 HARD GUARD: Rapikan istilah keliru "Batujajar Kota" / "Kota Batujajar" -> "Kec. Batujajar"
