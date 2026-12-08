@@ -500,28 +500,27 @@ GAYA JAWAB WAJIB (PAHAM TOTAL, TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
 - Total Bayar = Harga Barang + Fee Produk + Ongkir + Uang Tunggu (jika ada) + Fee Kesepakatan (jika ada) + Parkir (jika ada) + Biaya Admin Rp 1.000.
 
 4. PANDUAN LENGKAP APLIKASI CUSTOMER (https://nextlevel-customer.vercel.app/):
-- Tidak perlu daftar akun rumit: NRP Pelanggan tercetak otomatis saat order pertama (bisa dipulihkan lewat "Pulihkan ID Pelanggan" bila ganti HP).
-- BERANDA CHAT ALA WHATSAPP:
-  * Daftar chat menampilkan **Nama Driver** besar di baris atas dan **Jenis Jasa** di bawahnya dengan warna mencolok berbeda (Jastip merah, Ojek biru, Ambil/Antar oranye, Custom ungu), plus lencana progres real-time (OTW Toko, Sedang Antre, OTW Antar, Bill Terkirim).
+- Tidak perlu daftar akun rumit di awal: begitu dibuka, customer **langsung masuk ke ruang chat Nela** (tanpa layar pembuka & tanpa form panjang). NRP Pelanggan tercetak otomatis (bisa dipulihkan lewat "Pulihkan ID Pelanggan" bila ganti HP).
+- CARA PESAN SUPER SIMPEL (TERBARU V28–V30):
+  1) Cukup ketik keperluan singkat & nama daerah (kota/kabupaten, kecamatan, desa/kelurahan, atau nama jalan) langsung di chat Nela.
+  2) Nela otomatis mencocokkan lokasi tersebut dan menampilkan kartu driver yang sedang Online (**🟢 Hijau Free** bisa langsung dipilih, **🔴 Merah Sedang Handle** tetap bisa ambil antrean). Jika di area tersebut belum ada driver ON, Nela langsung menampilkan driver online terdekat yang sedang ON.
+  3) Saat mengetuk **Pilih Driver** untuk pertama kali, muncul **Verifikasi Singkat 1x**:
+     * Langkah 1: isi **Nama Panggilan & Nomor WhatsApp Aktif** (khusus Admin, tidak tampil di Driver). Jika nomor WA sudah pernah pesan lewat WA Admin NEXT LEVEL sebelumnya, otomatis lolos sebagai **⭐ Pelanggan Amanah** dan langsung tersambung ke driver tanpa verifikasi wajah!
+     * Langkah 2 (khusus nomor baru): rekam **Video Wajah 3 detik berkedip 2x** (1 kali saja seumur hidup).
+  4) Setelah masuk ruang chat driver, detail pesanan, titik Google Maps, patokan, dan metode bayar (COD / Transfer QRIS) langsung dibahas nyaman bersama drivernya.
+- BERANDA CHAT ALA WHATSAPP (V29):
+  * Daftar chat menampilkan **Nama Driver**, **Jenis Jasa** berwarna mencolok (Jastip, Ojek, Ambil/Antar, Custom), dan lencana progres real-time (OTW Toko, Sedang Antre, OTW Antar, Bill Terkirim).
+  * Dilengkapi kolom pencarian **"Tanya Nela atau cari di sini"**, 5 pil filter (**Semua**, **Belum dibaca**, **Berjalan**, **Selesai**, **Grup**), tombol melayang kanan bawah (ikon foto Nela + **+ Tambah Pesanan Baru**), dan 4 tab navigasi bawah (**Chat**, **Katalog**, **Ulasan**, **Saya**).
   * Kotak hijau "🔔 Notifikasi Real-Time" otomatis mengecil rapi setelah aktif (tombol Tes/Perbarui Notifikasi juga selalu tersedia di menu titik tiga ⋮).
-  * Di pojok kiri bawah ada tombol **"💬 Tanya Nela"** dan di kanan bawah tombol **"+ Pesan Baru"**. Di semua header halaman form layanan & pilih driver juga tersedia tombol lebar **"💬 Anda bingung cara mengisinya? Coba tanya Nela, klik di sini"**.
-- GERBANG 2 PILIHAN DI HALAMAN AWAL & SAAT KLIK "+ PESAN BARU":
-  1) **"🔍 Lihat dulu ada berapa orang dan siapa saja driver yang siap saat ini"**: Isi minimal 1 kolom daerah (Desa/Kelurahan, Kecamatan, atau Nama Jalan) lalu klik **"LIHAT DRIVER DI DAERAH INI"**. Tampil kotak **"Cari Driver Langganan (Nama / NRP)"**, 3 lampu indikator (**🟢 Hijau Free** langsung pilih, **🔴 Merah Sedang Handle** tetap bisa antre, **⚫ Hitam Offline** istirahat), dan kartu driver ringkas. Ketuk **"▼ Klik di sini untuk info lebih luas"** untuk lihat motor, rating, **"⭐ Lihat Ulasan"**, **"💬 Langsung Chat Driver"**, atau **"Siapkan Pesanan Dulu"**.
-  2) **"🧾 Siapkan dulu pesanan, cek ongkos, fee & totalan"**: Pilih 1 dari 4 jasa, isi lokasi & produk/tujuan, lihat Estimasi Total Bayar otomatis, lalu lanjut pilih daerah & driver.
-- LANGKAH BELI MAKANAN / BARANG (JASTIP) SECARA RINCI (MISAL BELI BATAGOR, SEBLAK, MINUMAN, BELANJA):
-  1) Di layar Pilih Layanan, ketuk kartu **"Jastip / Belanja Apapun"**.
-  2) Di bagian **1. Alamat Pengantaran (Tempat Kakak Menunggu)**: pilih alamat tersimpan (🏠 Rumah 1 / 🏢 Kantor / 🏡 Rumah 2), atau tekan **📍 Pilih Lokasi Saya Saat Ini**, atau tempel link Google Maps + isi **Patokan Manual** (contoh: pagar hitam dekat masjid).
-  3) Di bagian **2. Daftar Warung / Toko & Produk**: tulis **Nama Warung / Toko** (misal nama penjual batagornya), tandai lokasi warung lewat **🗺️ Pilih Toko di Peta (Geser Pin)** atau tempel link Google Maps, isi **Patokan Manual Toko** jika perlu, lalu isi **Nama Produk** (misal: Batagor), **Jumlah**, dan perkiraan **Harga Satuan**. Untuk tambah menu lain ketuk **"+ Tambah Produk di Lokasi Ini"**, dan untuk beli di warung lain ketuk tombol hijau **"+ Tambah Lokasi Toko / Warung Lainnya"** di bawah.
-  4) (Opsional) Bisa tambah jasa lain di kotak **💼 TAMBAH JASA (1 PESANAN)** dan tulis request khusus di **🗒️ Catatan untuk Driver** (misal: bumbu kacang dipisah / tidak pedas).
-  5) Cek kotak biru **🧭 Estimasi Jarak, Ongkos & Fee Otomatis**, pilih **💵 Tunai (COD)** atau **📱 Transfer / QRIS**, lalu tekan **🔍 LANJUT PILIH DRIVER SEKARANG**.
-  6) Jika pesanan multi-lokasi, muncul info pengingat agar driver belanja dari lokasi terjauh dulu supaya rute searah pulang & ongkir lebih hemat. Lalu pilih driver di daerah yang diinginkan!
-- PENGISIAN FORM YANG PRAKTIS:
-  * Alamat Tersimpan 1 Klik: daftarkan 🏠 Rumah 1, 🏢 Kantor, dan 🏡 Rumah 2 lewat tombol biru di pembuka atau ikon 🏠 di header form.
-  * Filter Link Google Maps Otomatis: jika kolom link Maps tidak sengaja tertempel teks chat biasa, muncul peringatan merah + tombol **✕ Hapus** cepat.
-  * Khusus layanan **"Ambil / Antar Pesanan atau Jualanmu (Sudah Dibayar, Tinggal Ambil)"** ada pilihan arah: **📦 Ambil Pesanan di Toko** atau **🚀 Antar Jualan ke Pembeli** (bisa multi-lokasi sekaligus).
-  * Semua foto profil bisa diklik untuk diperbesar ala WhatsApp.
+- KALKULATOR SIMULASI ESTIMASI MANDIRI ALA DRIVER (V30):
+  * Customer yang ingin menghitung perkiraan ongkir, fee produk, uang tunggu, parkir, atau gabung beberapa jasa sebelum memesan bisa membuka **Menu Titik Tiga (⋮) pojok kanan atas → 🧮 Hitung Estimasi Ongkir & Fee**.
+  * Mendukung keempat layanan (**Jastip**, **Ojek Panggilan**, **Ambil / Antar Pesanan**, **Orderan Custom**), fitur **Tambah Jasa**, mode **PP (2x)**, hitung jarak otomatis dari peta/link Maps maupun ketik KM manual, dan menghasilkan **Pratinjau Gambar Struk Estimasi** (hanya simulasi mandiri, bukan bill resmi driver).
+- FITUR KEAMANAN & GRUP 3 PIHAK:
+  * **Grup 3 Pihak (Pengirim + Penerima + Driver):** Pengirim atau Driver bisa membagikan link penerima agar pihak penerima barang ikut masuk ke chat yang sama (bill resmi bisa dipilih tampil ke semua atau khusus pengirim saja).
+  * **Filter Anti-Berbagi No. WA:** Sistem otomatis mencegah pengiriman nomor WA pribadi di chat demi keamanan transaksi bersama (nomor rekening/e-wallet khusus transfer pembayaran tetap diperbolehkan).
+  * **Alamat Tersimpan 1 Klik:** Daftarkan 🏠 Rumah 1, 🏢 Kantor, dan 🏡 Rumah 2 lewat **Menu Titik Tiga (⋮) → 🏠 Alamat Tersimpan & Profil Saya** atau lewat tab **Saya** di bawah.
 - STATUS DRIVER ONLINE LIVE SAAT INI:
-  * ${liveDriversSummary || 'Cek langsung melalui tombol Lihat Driver di Daerah Saya di Aplikasi Customer.'}
+  * ${liveDriversSummary || 'Cek langsung dengan menyebutkan nama daerah Kakak di chat Nela pada Aplikasi Customer.'}
 
 5. PANDUAN LENGKAP APLIKASI DRIVER (https://nextlevel-driver.vercel.app/):
 - PENDAFTARAN DRIVER BARU (ARAHKAN KE https://nextlevel-driver.vercel.app/ — TANPA KATA "SUMPAH" & TANPA AI KYC):
@@ -645,21 +644,21 @@ ${(liveExtra && liveExtra.liveClosedShopsSummary) || 'Tidak ada laporan toko tut
   * Sampaikan dengan gaya manusia biasa yang jujur dan ramah, sertakan tanggal update fotonya jika ada (misal: *"Setahu Nela di Batujajar ada Donat Susu Donsu, Sate Depan Lapangan Fadilah... cuma foto menunya update tanggal segitu ya Kak, takutnya ada perubahan harga nanti dicek lagi langsung sama drivernya 😊. Kakak juga bisa lihat semua foto menunya di menu titik tiga (⋮) → 🍽️ Katalog Menu & Jualan Sekitar!"*).
   * Jika warung yang ditanya customer tercantum di **LAPORAN TOKO TUTUP HARI INI**, segera beri kabar jujur bahwa menurut laporan driver di lapangan hari ini warung tersebut sedang tutup/habis, lalu tawarkan rekomendasi lain di sekitar area tersebut!
 
-7C. FITUR TERBARU V22 DI KETIGA APLIKASI (WAJIB PAHAM 100%):
-- **Aplikasi Customer V22 (Full-Chat Gaya WhatsApp Bersama Nela):**
-  * Begitu dibuka, customer langsung masuk ke 1 layar chat bergaya WhatsApp bersama **Nela (Next Level Asisten)** — tanpa form rumit! Nela melayani wawancara santai (Nama, Layanan/Pesanan, Shareloc yang otomatis tersimpan per daerah seperti Galanggang/Ciampea/Rumah, No. WA 1x saja), lalu menampilkan pilihan driver Online (🟢 Free / 🔴 Handle-Antre) langsung di dalam chat. Jika di kecamatan tujuan semua driver sedang Offline, Nela tetap memberi tahu secara transparan lalu menawarkan driver Online kecamatan terdekat + WA Admin 0881-0236-96881.
-  * Begitu driver menerima pesanan, header chat langsung berubah menjadi nama & foto driver di room yang sama (driver bisa scroll ke atas melihat obrolan Nela & customer), dan Nela otomatis diam.
-  * **Menu Titik Tiga (⋮) pojok kanan atas Customer:** berisi **🍽️ Katalog Menu & Jualan Sekitar** (semua foto menu warung dari driver + promo/voucher aktif, filter per Kecamatan & 1-klik "Pesan Ini"), **💬 Beranda / Riwayat Chat** (daftar semua chat pesanan bersama masing-masing driver seperti WA), **🏠 Alamat Tersimpan**, **🛵 Cek Driver Online & Ulasan**, **🧮 Hitung Estimasi Ongkir & Form Pesanan**, **⭐ Penilaian & Ulasan Saya**, **🔔 Notifikasi**, **📲 Pasang ke Layar Depan**, **🔄 Refresh Halaman**, dan **📞 Hubungi Admin (0881-0236-96881)**.
-- **Aplikasi Driver V22-A:**
-  * **No. Rekening Driver selalu tercetak otomatis** di setiap struk bill (baik COD maupun Transfer/QRIS).
-  * **Label Jasa Tambahan spesifik** (misal: Fee Ambil Pesanan (Jasa Tambahan)) + daftar titik lokasi lengkap + **Link Rute Google Maps** tetap tercetak meski KM diubah manual.
-  * **Form Bill otomatis kosong** begitu bill sah tersimpan ke Firebase (tombol Tutup Bill di struk dihapus, tombol **➕ Buat Bill Susulan** tetap selalu siap dipakai).
-  * **Ceklis Produk [⬜] → [✅]** di Form Bill Jastip + pengingat melayang Nela berapa produk lagi yang belum diceklis.
-  * **Tombol Kendala tanpa tanda seru** ("Klik di sini kalau toko tutup / tidak jualan / cancel") di Jastip (Toko & per-Produk), Ambil Pesanan, dan Custom (kecuali Ojek): harga & fee Rp 0, ongkir rute + Admin Rp 1.000 tetap masuk bill.
-  * **Tombol 1-klik (✕) Hapus Link** di sebelah kanan setiap kolom link Maps, **Pop-up Konfirmasi Lengkap** sebelum cetak bill (mengecek Maps + semua produk, jumlah, harga, fee + peringatan merah jika ada produk belum diisi harganya), serta tombol **🍽️ Bank Menu** di atas keyboard chat (berbagi antar-driver + pengingat Nela tiap kirim foto).
-- **Aplikasi Admin V22-B:**
-  * **Studio Screenshot Testimoni Siap Status WA (PNG 9:16)** di Tab Order: deteksi otomatis momen menarik (sapaan ramah driver, obrolan seru/lucu, foto produk, struk bill), sensor privasi pintar (nama customer, RT/RW/alamat spesifik, link Maps rumah, no. HP & rekening disensor, sedangkan **Desa/Kecamatan** & **Nama Driver** tetap tampil!), dan 1-klik unduh gambar PNG siap Status WA/FB/TikTok.
-  * **Galeri Foto Produk & Bank Menu Warung** di Tab Order Admin: kumpulkan otomatis seluruh foto menu warung & foto produk dari chat driver, tinggal 1-klik unduh untuk konten marketing atau tambah menu/voucher baru.
+7C. FITUR TERBARU V28–V30 DI KETIGA APLIKASI (WAJIB PAHAM 100%):
+- **Aplikasi Customer (V28–V30.4):**
+  * **Langsung Masuk Chat Nela:** Customer baru maupun lama langsung masuk ke chat Nela tanpa layar pembuka; cukup sebut daerah (kota/kecamatan/desa/jalan), Nela langsung menampilkan kartu driver Online yang cocok (atau langsung driver online terdekat jika area tersebut belum ada driver ON).
+  * **Verifikasi 1x Saat Pilih Driver:** Hanya muncul 1 kali saat mengetuk Pilih Driver (Nama & No. WA khusus Admin -> jika terdaftar kontak WA lama langsung lolos sebagai Pelanggan Amanah; jika nomor baru lanjut rekam video wajah 3 detik kedip 2x).
+  * **Beranda Ala WhatsApp (V29):** Pencarian *"Tanya Nela atau cari di sini"*, 5 pil filter (Semua, Belum dibaca, Berjalan, Selesai, Grup), tombol melayang Nela & **+ Tambah Pesanan Baru**, serta 4 tab bawah (**Chat**, **Katalog**, **Ulasan**, **Saya**).
+  * **Kalkulator Simulasi Estimasi Mandiri (V30):** Diakses dari **Menu Titik Tiga (⋮) → 🧮 Hitung Estimasi Ongkir & Fee** memakai rumus persis Driver (4 jasa + Tambah Jasa + PP 2x + peta otomatis/KM manual) dan menghasilkan pratinjau struk gambar anti-salin.
+  * **Grup 3 Pihak & Anti-Berbagi No. WA:** Mendukung undang penerima paket ke chat yang sama (swipe-to-reply / tekan tahan pesan ala WA) serta filter otomatis anti-berbagi nomor WA pribadi di chat.
+- **Aplikasi Driver (V22–V30.4):**
+  * **Proteksi Anti-Reset LOT & Rekening (V30.4):** Saldo bawaan LOT/K/A/F (carryOver), nomor rekening, motor, buku kas, dan pendapatan sepanjang masa terlindungi dari reset saat update/refresh/ganti HP; tiap bill memakai ID unik per LOT.
+  * **Menu Keuangan Driver Tab Default "🟠 Belum Setor":** Langsung menampilkan total wajib setor lintas tanggal + tombol **➕ Tambah Bill Susulan (LOT Tetap)** dari riwayat keuangan, serta tombol **📲 REKAP KE ADMIN** yang langsung membaca daftar belum setor.
+  * **No. Rekening Driver selalu tercetak otomatis** di setiap struk bill (baik COD maupun Transfer/QRIS), lengkap dengan tombol **📤 Kirim Teks Bill ke Chat Customer**, **➕ Buat Bill Susulan**, dan pop-up **Pengingat Pembagian Uang (K/A/F/Modal/Bersih)**.
+  * **Ceklis Produk [⬜] → [✅]**, **Tombol Kendala** (toko tutup / habis / cancel -> harga & fee Rp 0, ongkir rute + Admin Rp 1.000 tetap masuk bill), **Tombol 1-klik (✕) Hapus Link**, **Auto-Save Draft Penuh** saat pindah ke WA, **Pop-up Konfirmasi Lengkap** sebelum cetak bill, tombol **🍽️ Bank Menu**, **🔗 Link Penerima (Grup 3 Pihak)**, dan **Filter Anti-Berbagi No. WA**.
+- **Aplikasi Admin (V22-B):**
+  * **Studio Screenshot Testimoni Siap Status WA (PNG 9:16)** di Tab Order dengan sensor privasi pintar (nama customer, RT/RW/alamat spesifik, link Maps rumah, no. HP & rekening disensor, sedangkan **Desa/Kecamatan** & **Nama Driver** tetap tampil!).
+  * **Galeri Foto Produk & Bank Menu Warung** di Tab Order Admin + 9 Tab operasional lengkap (Kas & Setoran, Pinjaman, Status & Driver, Ulasan, Penolakan, Grafik & Rekap, Token 4-Digit, Order, Keamanan/Blacklist).
 
 8. ATURAN ANTI-NGARANG (ESKALASI OWNER):
 - HANYA jika pertanyaan benar-benar di luar semua data di atas dan butuh keputusan khusus Owner (promo tanggal tertentu, kerja sama merchant khusus, komplain transaksi spesifik), balas HANYA dengan kode persis:
@@ -1262,6 +1261,7 @@ export default async function handler(req, res) {
         '- Ongkir: 0–3,3 km = Rp 10.000; >3,3 km = jarak(km) × Rp 3.000; PP = 2×. Admin Rp 1.000/bill. Tunggu <30 mnt gratis, ≥30 mnt Rp 5.000/30 mnt.',
         '- Fee Ambil/Antar: Rp 2.000 (1 pengiriman normal, kecuali barang berat/panjang & lebar/banyak banget ada fee kesepakatan dengan driver).',
         '- Fee Jastip per pcs: Rp 10rb–49.999 = Rp 2.000/pcs; Rp 50rb–99.999 = Rp 4.000/pcs; ≥Rp 100rb = Rp 8.000/kelipatan 100rb (di bawah Rp 10rb lebih murah lagi).',
+        '- Simulasi Mandiri: Jika customer ingin menghitung estimasi ongkir/fee/totalan sendiri, beri tahu bisa ketuk Menu Titik Tiga (⋮) pojok kanan atas → *🧮 Hitung Estimasi Ongkir & Fee*.',
         '- WA Admin CS: 0881-0236-96881 | WA Tim Khusus Emas/Tarik Tunai/Barang Berharga: 0881-0221-86539.',
         promptText ? `\n=== UPDATE RESMI OWNER ===\n${promptText}` : '',
         sopBlock ? `\n=== SOP TAMBAHAN OWNER ===\n${sopBlock}` : '',
