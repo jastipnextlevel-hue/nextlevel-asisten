@@ -251,7 +251,7 @@ let lastVisionModel = '';
 const CACHE_TTL_MS = 30000;
 
 function cleanReplyText(text) {
-  let out = String(text || '');
+  let out = normalizeOfficialDomainLinks(text);
   out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
     const cleanLabel = label.trim().replace(/\/+$/, '');
     const cleanUrl = url.trim();
@@ -376,12 +376,23 @@ function verifyOwnerPassword(passwordInput) {
   return { ok: true };
 }
 
+function normalizeOfficialDomainLinks(str) {
+  return String(str || '')
+    .replace(/https?:\/\/nextlevel-driver(?:-rzsb)?\.vercel\.app/gi, 'https://nextleveldriver.my.id')
+    .replace(/\bnextlevel-driver(?:-rzsb)?\.vercel\.app/gi, 'https://nextleveldriver.my.id')
+    .replace(/https?:\/\/nextlevel-customer\.vercel\.app/gi, 'https://pesan.nextleveldriver.my.id')
+    .replace(/\bnextlevel-customer\.vercel\.app/gi, 'https://pesan.nextleveldriver.my.id')
+    .replace(/http:\/\/((?:pesan\.)?nextleveldriver\.my\.id)/gi, 'https://$1');
+}
+
 function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSummary = '', appContext = 'general', userIdentity = null, liveExtra = null) {
   let priorityOverrideBlock = '';
-  const hasOwnerPrompt = !!(ownerPromptText && String(ownerPromptText).trim());
+  const cleanOwnerPrompt = normalizeOfficialDomainLinks(ownerPromptText).trim();
+  const hasOwnerPrompt = !!cleanOwnerPrompt;
   const learnedItems = (learnedSopsMap && typeof learnedSopsMap === 'object')
     ? Object.values(learnedSopsMap)
         .filter((it) => it && it.question && it.answer)
+        .map((it) => ({ ...it, answer: normalizeOfficialDomainLinks(it.answer) }))
         .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
     : [];
 
@@ -392,7 +403,7 @@ function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSumm
     priorityOverrideBlock += `Jika ada poin di bawah yang bertentangan dengan blok ini, BATALKAN aturan lama tersebut dan IKUTI 100% aturan Owner di blok ini!\n`;
     priorityOverrideBlock += `=================================================================\n`;
     if (hasOwnerPrompt) {
-      priorityOverrideBlock += `\n[UPDATE RESMI TERBARU DARI OWNER]:\n${String(ownerPromptText).trim()}\n`;
+      priorityOverrideBlock += `\n[UPDATE RESMI TERBARU DARI OWNER]:\n${cleanOwnerPrompt}\n`;
     }
     if (learnedItems.length > 0) {
       priorityOverrideBlock += `\n[DAFTAR SOP RESMI HASIL BELAJAR OWNER (TERBARU DI ATAS)]:\n` +
@@ -533,6 +544,25 @@ GAYA JAWAB WAJIB (PAHAM TOTAL, TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
   4) Buat Password -> tekan **"SELESAI & DAPATKAN NRP"** -> **wajib screenshot/catat NRP** untuk login.
   5) Isi Form Driver awal (Nama, Motor, Bank, No. Rekening, Atas Nama) lalu simpan -> langsung bisa menyalakan saklar Online!
   * **VERIFIKASI MANUAL ADMIN:** Jika Admin memeriksa berkas secara manual dan menemukan foto/video kurang jelas lalu menekan **Minta Perbaiki & Kunci Akun**, di akun driver muncul spanduk merah permanen, status otomatis Offline, serta tombol Online & ambil pesanan terkunci sampai driver mengunggah perbaikan di menu **Verifikasi Susulan** dan disetujui Admin.
+- SYARAT SIM, STNK, PAJAK & TANGGUNG JAWAB HUKUM (WAJIB DIJELASKAN LENGKAP & JUJUR):
+  * **Belum punya SIM / STNK atau pajak mati? Tetap bisa masuk & bergabung!** Siapa pun yang bertanya soal SIM dan STNK tetap bisa mendaftar menjadi mitra driver NEXT LEVEL.
+  * **Tanggung Jawab Hukum Pribadi:** Untuk perkara hukum di jalan raya (seperti tilang/razia akibat tidak punya SIM atau STNK/pajak mati), **pihak pendiri jasa / NEXT LEVEL lepas tangan dan tidak ikut bertanggung jawab** — hal tersebut sepenuhnya menjadi tanggung jawab pribadi masing-masing driver.
+  * **Fasilitas Pinjaman Dana ke Admin:** Setelah resmi daftar dan bergabung, driver **bisa mengajukan pinjaman dana ke Admin** untuk biaya pembuatan SIM, perpanjangan STNK, atau bayar pajak kendaraan, lalu **dibayar/dicicil secara bertahap**.
+- KONDISI KENDARAAN BERMOTOR (MOTOR TUA / KENDALA MOTOR vs OJEK PANGGILAN):
+  * Jika ada calon driver atau driver yang motornya sudah tua, kurang layak, pengeremannya kurang pakem, shockbreaker keras, atau ada kendala motor lainnya, **tetap bisa bergabung** di NEXT LEVEL.
+  * **Saran Jenis Orderan demi Kenyamanan Customer:** Sangat disarankan agar **tidak mengambil orderan Ojek Panggilan**, karena kondisi motor sangat memengaruhi kenyamanan dan keselamatan customer saat dibonceng.
+  * Driver dengan kondisi motor tersebut tetap bisa mengambil orderan di layanan lainnya, yaitu **Jastip (Jasa Titip)**, **Ambil / Antar Pesanan**, dan **Orderan Khusus / Custom**.
+  * Khusus untuk mengambil orderan **Ojek Panggilan**, sebaiknya kondisi motor enak/nyaman dipakai, **pengereman berfungsi baik/pakem**, dan **shockbreaker empuk** agar memberikan kenyamanan maksimal kepada customer.
+- SISTEM ORDERAN & NOTIFIKASI GRUP ORDERAN WA:
+  * Di NEXT LEVEL, **orderan dipilih langsung oleh customer** di aplikasi sesuai **Nama dan NRP driver**.
+  * Selain notifikasi di aplikasi, ada juga **notifikasi otomatis di Grup WhatsApp Orderan** yang menyebutkan secara jelas orderan tersebut ditujukan untuk driver siapa (sesuai Nama & NRP yang dipilih customer).
+  * Driver yang namanya terpanggil cukup **klik link yang ada di pesan orderan di grup tersebut**, maka otomatis langsung masuk ke **Aplikasi Driver** di https://nextleveldriver.my.id/?page=pesanan-menu untuk menerima dan meng-handle pesanan.
+- KANTOR FISIK, KOMUNITAS & BRIEFING/RAPAT:
+  * NEXT LEVEL **belum memiliki kantor fisik** karena saat ini masih berbentuk **komunitas**.
+  * Apabila ada kegiatan **briefing atau rapat**, lokasi titik kumpulnya akan ditentukan dan diumumkan langsung oleh **Admin**.
+- DANA TALANGAN / MODAL & GRUP DISKUSI DRIVER:
+  * **Dana Talangan / Modal:** Driver yang membutuhkan dana talangan atau pinjaman modal bisa langsung **menghubungi Admin** di nomor WhatsApp yang tertera (Admin Keuangan/Setoran: 0889-7132-0461 atau Admin CS: 0881-0236-96881), atau bisa juga menanyakan di **Grup Diskusi Driver**.
+  * **Grup Diskusi Driver:** Setiap kali ada pertanyaan, kendala, atau hal yang masih diragukan, driver bisa langsung bertanya di **Grup Diskusi Driver** — di sana ada **driver-driver senior** maupun **Admin** yang siap membantu menjawab dan mengarahkan.
 - ARTI POP-UP "🔔 PERMINTAAN LANGSUNG CUSTOMER" / "PERMINTAAN ANTREAN" DI HP DRIVER:
   * Pop-up ini muncul saat Customer memilih Anda untuk menangani pesanannya. Di dalamnya tampil:
     1) **Profil & ID Customer** (Nama & NRP Customer).
@@ -1263,6 +1293,7 @@ export default async function handler(req, res) {
         '- Fee Jastip per pcs: Rp 10rb–49.999 = Rp 2.000/pcs; Rp 50rb–99.999 = Rp 4.000/pcs; ≥Rp 100rb = Rp 8.000/kelipatan 100rb (di bawah Rp 10rb lebih murah lagi).',
         '- Simulasi Mandiri: Jika customer ingin menghitung estimasi ongkir/fee/totalan sendiri, beri tahu bisa ketuk Menu Titik Tiga (⋮) pojok kanan atas → *🧮 Hitung Estimasi Ongkir & Fee*.',
         '- WA Admin CS: 0881-0236-96881 | WA Tim Khusus Emas/Tarik Tunai/Barang Berharga: 0881-0221-86539.',
+        '- Info Komunitas & Kantor: NEXT LEVEL belum memiliki kantor fisik (berbentuk komunitas); semua pemesanan dan layanan diproses langsung lewat aplikasi & WA resmi.',
         promptText ? `\n=== UPDATE RESMI OWNER ===\n${promptText}` : '',
         sopBlock ? `\n=== SOP TAMBAHAN OWNER ===\n${sopBlock}` : '',
         '',
