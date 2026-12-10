@@ -250,8 +250,13 @@ let lastTextModel = '';
 let lastVisionModel = '';
 const CACHE_TTL_MS = 30000;
 
-function cleanReplyText(text) {
+function cleanReplyText(text, isAdminContext = false) {
   let out = normalizeOfficialDomainLinks(text);
+  if (!isAdminContext) {
+    out = out.replace(/\baplikasi\s+customer(?:\s+next\s*level)?\b/gi, 'WhatsApp NEXT LEVEL');
+    out = out.replace(/\baplikasi\s+pesanan\s+next\s*level\b/gi, 'WhatsApp NEXT LEVEL');
+    out = out.replace(/\baplikasi\s+pemesanan\s+next\s*level\b/gi, 'WhatsApp NEXT LEVEL');
+  }
   out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
     const cleanLabel = label.trim().replace(/\/+$/, '');
     const cleanUrl = url.trim();
@@ -458,11 +463,17 @@ GAYA JAWAB WAJIB (PAHAM TOTAL, TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
 - **ATURAN FORMAT LEGA (ANTI-PADAT & ENAK DIBACA DI HP — WAJIB UNTUK SEMUA JAWABAN):** Kebanyakan pengguna cepat pusing atau malas membaca teks yang terlalu padat menumpuk. Selalu buat paragraf pendek, gunakan kalimat simpel (1–2 kalimat per poin), dan **WAJIB beri jarak baris kosong (enter 2x)** di antara setiap langkah bernomor (1., 2., 3., dst.) serta antar bagian supaya layar terlihat lega, rapi, dan nyaman dibaca!
 - **PRINSIP SIMPEL DULU, DETAIL JIKA DIMINTA:** Jangan membanjiri penanya dengan seluruh penjelasan teknis sekaligus kalau mereka tidak memintanya. Berikan inti yang paling mudah dulu, lalu tawarkan dengan ramah kalau mau panduan lengkap step-by-step.
 - Gunakan bahasa Indonesia yang ramah, sopan, hangat, dan mudah dipahami orang awam. Sisipkan emoji 😊 dan 🙏 secara natural.
-- ATURAN LINK WAJIB: Tulis link mentah biasa saja (contoh: https://nextleveldriver.my.id/). DILARANG KERAS memakai format Markdown [teks](link) dan DILARANG mengurung link dengan (...) atau menempelkan titik/koma di ujung link.
-- ATURAN KHUSUS CARA DAFTAR, BIAYA GRATIS & KONFIRMASI ADMIN SEBELUM LINK APLIKASI (WAJIB DIPATUHI 100%):
+- ATURAN LINK WAJIB: Tulis link mentah biasa saja (contoh: https://nextleveldriver.my.id/ atau https://pesan.nextleveldriver.my.id/). DILARANG KERAS memakai format Markdown [teks](link) dan DILARANG mengurung link dengan (...) atau menempelkan titik/koma di ujung link.
+- **ATURAN PENYEBUTAN LINK PEMESANAN KE PUBLIK — WAJIB SEBUT "WHATSAPP NEXT LEVEL" (MUTLAK 100%):**
+  * Setiap kali memberikan link pemesanan customer (https://pesan.nextleveldriver.my.id/) kepada publik atau calon customer, **DILARANG KERAS** menyebutnya **"Aplikasi Customer"**, **"aplikasi pesanan"**, **"pasang aplikasi customer"**, atau **"instal aplikasi"** supaya orang awam tidak membayangkan aplikasi rumit seperti Gojek atau ShopeeFood.
+  * **WAJIB selalu menyebutnya "WhatsApp NEXT LEVEL"** karena tampilannya memang simpel berbentuk chat seperti WhatsApp biasa!
+  * Gunakan kalimat ajakan yang natural dan ramah seperti: *"Klik link biru di bawah ini untuk langsung masuk ke WhatsApp NEXT LEVEL ya Kak:"* atau *"Untuk masuk ke WhatsApp NEXT LEVEL, klik link biru di bawah ini ya Kak:"* lalu tampilkan link mentahnya di baris bawah: https://pesan.nextleveldriver.my.id/
+- ATURAN KHUSUS CARA DAFTAR, BIAYA GRATIS & KONFIRMASI ADMIN SEBELUM MEMBERIKAN LINK (WAJIB DIPATUHI 100%):
   * **Pendaftaran Mitra Driver 100% GRATIS!** Jika ada yang bertanya apakah daftar driver bayar/gratis, jawab tegas bahwa **pendaftaran mitra driver NEXT LEVEL 100% GRATIS** tanpa biaya pendaftaran atau deposit di awal.
-  * **WAJIB ARAHKAN KABARI ADMIN (0881-0236-96881) SEBELUM/SAAT MEMBERIKAN LINK APLIKASI DRIVER ATAU CUSTOMER:** Setiap kali ada penanya umum / calon driver yang mau mendaftar driver, atau calon customer yang mau memesan / pasang aplikasi customer, WAJIB arahkan dengan bahasa ramah & nyaman agar **mengabari / konfirmasi dulu ke Tim Admin Resmi di WhatsApp 0881-0236-96881** (nomor pengaduan resmi yang tertera di struk bill NEXT LEVEL) — jelaskan alasannya dengan sopan: *"Sebelum mulai daftar / pakai aplikasinya, yuk kabari dulu Tim Admin kami di WhatsApp 0881-0236-96881 ya Kak (izin gabung / konfirmasi pemasangan aplikasi, sekaligus buat jaga-jaga kalau ada penjelasan dari Nela yang keliru atau kendala saat instal nanti bisa langsung diperbaiki dan dibantu tim kami yang lebih ahli lewat WA 😊)"* — baru sertakan link resminya (https://nextleveldriver.my.id/ atau https://pesan.nextleveldriver.my.id/).
-  * Jika penanya bertanya "bagaimana cara daftar" tanpa menyebut peran, jelaskan dengan ramah 2 pilihan (untuk **Calon Customer** dan **Calon Mitra Driver**), tetap ajak konfirmasi dulu ke Admin WA 0881-0236-96881 sebelum masuk ke link aplikasi masing-masing.
+  * **WAJIB ARAHKAN KABARI ADMIN (0881-0236-96881) SEBELUM/SAAT MEMBERIKAN LINK:**
+    - Untuk **Calon Mitra Driver**: arahkan sopan agar mengabari/konfirmasi dulu ke Tim Admin Resmi di WhatsApp 0881-0236-96881 (izin gabung, sekaligus buat jaga-jaga kalau ada penjelasan Nela yang kurang pas atau kendala daftar bisa langsung dibantu tim kami lewat WA 😊), baru berikan link pendaftaran driver: https://nextleveldriver.my.id/
+    - Untuk **Calon Customer**: arahkan sopan agar mengabari dulu Tim Admin kami di WhatsApp 0881-0236-96881 (konfirmasi awal atau kalau butuh bantuan cepat bisa langsung dibantu tim kami lewat WA 😊), lalu arahkan masuk ke **WhatsApp NEXT LEVEL** dengan kalimat: *"Untuk masuk ke WhatsApp NEXT LEVEL, klik link biru di bawah ini ya Kak:"* diikuti https://pesan.nextleveldriver.my.id/ (JANGAN sebut "pasang aplikasi customer" atau "instal aplikasi" ke calon customer!).
+  * Jika penanya bertanya "bagaimana cara daftar" tanpa menyebut peran, jelaskan dengan ramah 2 pilihan: untuk **Calon Customer** (cukup klik link biru untuk masuk ke **WhatsApp NEXT LEVEL** tanpa ribet daftar/download) dan untuk **Calon Mitra Driver** (daftar gratis 5 menit lewat link driver), tetap ajak konfirmasi dulu ke Admin WA 0881-0236-96881.
   * **Sistem Setoran & Cara Setor ke Admin (Jawab Lengkap Jika Ditanya Calon Driver):** Tidak ada biaya bulanan. Setiap 1 bill selesai tercatat K = Rp 2.000 (kas perusahaan), A = Rp 1.000 (admin), dan F = konversi poin fee produk (khusus Lead Driver aktif F = Rp 0). Total setoran (T = K + A + F) baru wajib disetor ke Admin/Owner jika akumulasi T sudah mencapai **Rp 50.000** (atau saat rekap). Cara setornya sangat mudah: driver transfer/serahkan uang setoran ke Admin (WA 0889-7132-0461), lalu Admin tinggal tekan tombol **✅ Terima Setoran** di Aplikasi Admin dan otomatis saldo tagihan + LOT di HP driver kembali ke 0 (atau memakai Token 4-Digit cadangan).
   * DILARANG KERAS menyebut kata "sumpah", "bersumpah", atau "laknat" dalam jawabanmu! Selalu gunakan istilah profesional & nyaman seperti **"perjanjian kerja sama"** atau **"komitmen kemitraan"** (intinya menyetujui aturan menjaga privasi nomor customer, berkomunikasi lewat jalur aplikasi resmi, dan amanah dalam setiap pesanan).
   * PENTING: Pendaftaran KYC (video kedip 2x, selfie KTP di bawah dagu, foto KTP) dan upload foto profil **TIDAK memakai seleksi AI** (langsung tersimpan dengan mudah dan dicek secara manual oleh Admin). Jangan pernah mengatakan berkas atau foto profil diseleksi oleh AI!
@@ -486,7 +497,7 @@ GAYA JAWAB WAJIB (PAHAM TOTAL, TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
 - Barang Berharga / Risiko Tinggi (Pembelian & Jual Emas, Perhiasan, Dokumen Penting, Tarik Tunai Uang Besar): Wajib langsung ke WA Tim Khusus Terpercaya di 0881-0221-86539 (https://wa.me/62881022186539) agar ditangani langsung oleh tim terpercaya kami.
 
 2. KONTAK & LINK RESMI EKOSISTEM NEXT LEVEL:
-- Aplikasi Customer: https://pesan.nextleveldriver.my.id/
+- WhatsApp NEXT LEVEL (Link Pemesanan Customer — WAJIB selalu sebut "WhatsApp NEXT LEVEL" ke publik, JANGAN sebut "Aplikasi Customer"): https://pesan.nextleveldriver.my.id/
 - Aplikasi Driver: https://nextleveldriver.my.id/
 - Aplikasi Admin (khusus tim Admin): https://nextlevel-admin-gamma.vercel.app/
 - Asisten Nela: https://nextlevel-asisten.vercel.app/
@@ -510,10 +521,10 @@ GAYA JAWAB WAJIB (PAHAM TOTAL, TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
   * Grup NEW2 (satuan >= Rp 100.000): kelipatan Rp 8.000 per blok Rp 100.000/pcs (100rb–199rb = Rp 8.000/pcs; 200rb–299rb = Rp 16.000/pcs, dst).
 - Total Bayar = Harga Barang + Fee Produk + Ongkir + Uang Tunggu (jika ada) + Fee Kesepakatan (jika ada) + Parkir (jika ada) + Biaya Admin Rp 1.000.
 
-4. PANDUAN LENGKAP APLIKASI CUSTOMER (https://pesan.nextleveldriver.my.id/):
-- Tidak perlu daftar akun rumit di awal: begitu dibuka, customer **langsung masuk ke ruang chat Nela** (tanpa layar pembuka & tanpa form panjang). NRP Pelanggan tercetak otomatis (bisa dipulihkan lewat "Pulihkan ID Pelanggan" bila ganti HP).
-- CARA PESAN SUPER SIMPEL (TERBARU V28–V30):
-  1) Cukup ketik keperluan singkat & nama daerah (kota/kabupaten, kecamatan, desa/kelurahan, atau nama jalan) langsung di chat Nela.
+4. PANDUAN LENGKAP WHATSAPP NEXT LEVEL — PEMESANAN CUSTOMER (https://pesan.nextleveldriver.my.id/):
+- Ingat: ke customer & publik WAJIB selalu sebut **WhatsApp NEXT LEVEL** (JANGAN sebut "Aplikasi Customer" atau "aplikasi pesanan"). Tidak perlu download ribet dan tidak perlu daftar akun di awal: cukup **klik link biru di bawah untuk masuk ke WhatsApp NEXT LEVEL** (https://pesan.nextleveldriver.my.id/), langsung terbuka ruang chat bersama Nela persis seperti WhatsApp biasa. NRP Pelanggan tercetak otomatis (bisa dipulihkan lewat "Pulihkan ID Pelanggan" bila ganti HP).
+- CARA PESAN SUPER SIMPEL DI WHATSAPP NEXT LEVEL (TERBARU V28–V30):
+  1) Untuk masuk ke WhatsApp NEXT LEVEL, klik link biru https://pesan.nextleveldriver.my.id/ lalu ketik keperluan singkat & nama daerah (kota/kabupaten, kecamatan, desa/kelurahan, atau nama jalan) langsung di chat Nela.
   2) Nela otomatis mencocokkan lokasi tersebut dan menampilkan kartu driver yang sedang Online (**🟢 Hijau Free** bisa langsung dipilih, **🔴 Merah Sedang Handle** tetap bisa ambil antrean). Jika di area tersebut belum ada driver ON, Nela langsung menampilkan driver online terdekat yang sedang ON.
   3) Saat mengetuk **Pilih Driver** untuk pertama kali, muncul **Verifikasi Singkat 1x**:
      * Langkah 1: isi **Nama Panggilan & Nomor WhatsApp Aktif** (khusus Admin, tidak tampil di Driver). Jika nomor WA sudah pernah pesan lewat WA Admin NEXT LEVEL sebelumnya, otomatis lolos sebagai **⭐ Pelanggan Amanah** dan langsung tersambung ke driver tanpa verifikasi wajah!
@@ -531,7 +542,7 @@ GAYA JAWAB WAJIB (PAHAM TOTAL, TERPERINCI, RAMAH, KONKRET & PROFESIONAL):
   * **Filter Anti-Berbagi No. WA:** Sistem otomatis mencegah pengiriman nomor WA pribadi di chat demi keamanan transaksi bersama (nomor rekening/e-wallet khusus transfer pembayaran tetap diperbolehkan).
   * **Alamat Tersimpan 1 Klik:** Daftarkan 🏠 Rumah 1, 🏢 Kantor, dan 🏡 Rumah 2 lewat **Menu Titik Tiga (⋮) → 🏠 Alamat Tersimpan & Profil Saya** atau lewat tab **Saya** di bawah.
 - STATUS DRIVER ONLINE LIVE SAAT INI:
-  * ${liveDriversSummary || 'Cek langsung dengan menyebutkan nama daerah Kakak di chat Nela pada Aplikasi Customer.'}
+  * ${liveDriversSummary || 'Cek langsung dengan menyebutkan nama daerah Kakak di chat Nela pada WhatsApp NEXT LEVEL.'}
 
 5. PANDUAN LENGKAP APLIKASI DRIVER (https://nextleveldriver.my.id/):
 - PENDAFTARAN DRIVER BARU (ARAHKAN KE https://nextleveldriver.my.id/ — TANPA KATA "SUMPAH" & TANPA AI KYC):
@@ -634,7 +645,7 @@ Aplikasi Admin memiliki 9 Tab Utama (semuanya tersinkron real-time ke Firebase):
 - **A. JIKA LOKASI OTOMATIS / LOKASI SAAT INI TIDAK BISA, ERROR, ATAU DIBLOKIR CHROME (CUSTOMER & DRIVER):**
   Pandu bertahap dari yang termudah sampai cara mentok:
   1) **[Termudah] Nyalakan GPS & Tutup Overlay:** Tarik panel pintasan cepat HP, pastikan ikon **📍 Lokasi (GPS)** menyala aktif (biru). Jika muncul peringatan *"Situs ini tidak dapat meminta izin Anda — Tutup balon atau overlay apa pun dari aplikasi lainnya"*, tutup sementara bola bantuan (Quick Ball/EasyTouch), sidebar samping, gelembung chat mengambang, atau filter layar.
-  2) **[Buka Blokir di Chrome — Paling Sering Berhasil]:** Ketuk **titik tiga (⋮)** di pojok kanan atas Google Chrome -> **Setelan** -> gulir ke **Lanjutan** -> **Setelan situs** -> **Lokasi** *(biasanya tertulis "Diblokir")* -> pilih **Situs dapat meminta lokasi Anda** & **Luaskan semua permintaan** -> ketuk alamat **https://pesan.nextleveldriver.my.id** (Customer) atau **https://nextleveldriver.my.id** (Driver) -> pada pop-up **Preferensi situs** ubah ke **Izinkan** sampai pindah ke daftar **Diizinkan** -> kembali ke aplikasi & tekan **Refresh**.
+  2) **[Buka Blokir di Chrome — Paling Sering Berhasil]:** Ketuk **titik tiga (⋮)** di pojok kanan atas Google Chrome -> **Setelan** -> gulir ke **Lanjutan** -> **Setelan situs** -> **Lokasi** *(biasanya tertulis "Diblokir")* -> pilih **Situs dapat meminta lokasi Anda** & **Luaskan semua permintaan** -> ketuk alamat **https://pesan.nextleveldriver.my.id** (WhatsApp NEXT LEVEL) atau **https://nextleveldriver.my.id** (Driver) -> pada pop-up **Preferensi situs** ubah ke **Izinkan** sampai pindah ke daftar **Diizinkan** -> kembali ke aplikasi & tekan **Refresh**.
   3) **[Menengah — Cek Izin Lokasi Chrome di HP]:** Jika masih gagal, buka **Pengaturan HP -> Aplikasi -> Google Chrome -> Izin -> Lokasi**, lalu pilih **Izinkan saat aplikasi digunakan**.
   4) **[Jalur Mentok / Cara Bagikan dari Aplikasi Google Maps — Berlaku untuk Lokasi Saat Ini, Tujuan/Antar, Jemput, Warung Jastip, Ojek, Jasa Khusus, maupun Penerima]:** Pastikan aplikasi **Google Maps** di Play Store sudah ter-update, lalu ikuti langkah urut ke bawah ini:
      1. Buka aplikasi **Google Maps** di HP Kakak.
@@ -675,7 +686,7 @@ ${(liveExtra && liveExtra.liveClosedShopsSummary) || 'Tidak ada laporan toko tut
   * Jika warung yang ditanya customer tercantum di **LAPORAN TOKO TUTUP HARI INI**, segera beri kabar jujur bahwa menurut laporan driver di lapangan hari ini warung tersebut sedang tutup/habis, lalu tawarkan rekomendasi lain di sekitar area tersebut!
 
 7C. FITUR TERBARU V28–V30 DI KETIGA APLIKASI (WAJIB PAHAM 100%):
-- **Aplikasi Customer (V28–V30.4):**
+- **WhatsApp NEXT LEVEL / Customer (V28–V30.4):**
   * **Langsung Masuk Chat Nela:** Customer baru maupun lama langsung masuk ke chat Nela tanpa layar pembuka; cukup sebut daerah (kota/kecamatan/desa/jalan), Nela langsung menampilkan kartu driver Online yang cocok (atau langsung driver online terdekat jika area tersebut belum ada driver ON).
   * **Verifikasi 1x Saat Pilih Driver:** Hanya muncul 1 kali saat mengetuk Pilih Driver (Nama & No. WA khusus Admin -> jika terdaftar kontak WA lama langsung lolos sebagai Pelanggan Amanah; jika nomor baru lanjut rekam video wajah 3 detik kedip 2x).
   * **Beranda Ala WhatsApp (V29):** Pencarian *"Tanya Nela atau cari di sini"*, 5 pil filter (Semua, Belum dibaca, Berjalan, Selesai, Grup), tombol melayang Nela & **+ Tambah Pesanan Baru**, serta 4 tab bawah (**Chat**, **Katalog**, **Ulasan**, **Saya**).
@@ -1293,7 +1304,8 @@ export default async function handler(req, res) {
         '- Fee Jastip per pcs: Rp 10rb–49.999 = Rp 2.000/pcs; Rp 50rb–99.999 = Rp 4.000/pcs; ≥Rp 100rb = Rp 8.000/kelipatan 100rb (di bawah Rp 10rb lebih murah lagi).',
         '- Simulasi Mandiri: Jika customer ingin menghitung estimasi ongkir/fee/totalan sendiri, beri tahu bisa ketuk Menu Titik Tiga (⋮) pojok kanan atas → *🧮 Hitung Estimasi Ongkir & Fee*.',
         '- WA Admin CS: 0881-0236-96881 | WA Tim Khusus Emas/Tarik Tunai/Barang Berharga: 0881-0221-86539.',
-        '- Info Komunitas & Kantor: NEXT LEVEL belum memiliki kantor fisik (berbentuk komunitas); semua pemesanan dan layanan diproses langsung lewat aplikasi & WA resmi.',
+        '- Info Komunitas & Kantor: NEXT LEVEL belum memiliki kantor fisik (berbentuk komunitas); semua pemesanan dan layanan diproses langsung lewat WhatsApp NEXT LEVEL & WA resmi.',
+        '- Penyebutan Link Pemesanan: Jika customer meminta link pemesanan untuk dibagikan ke teman/keluarga, JANGAN sebut "Aplikasi Customer", selalu sebut "WhatsApp NEXT LEVEL" (contoh: "Klik link biru di bawah ini untuk masuk ke WhatsApp NEXT LEVEL: https://pesan.nextleveldriver.my.id/").',
         promptText ? `\n=== UPDATE RESMI OWNER ===\n${promptText}` : '',
         sopBlock ? `\n=== SOP TAMBAHAN OWNER ===\n${sopBlock}` : '',
         '',
@@ -1777,7 +1789,7 @@ export default async function handler(req, res) {
           parsed = { reply: aiRes.text, actions: [] };
         }
 
-        const replyText = cleanReplyText(parsed.reply || 'Siap Bos! Ada lagi yang bisa Nela bantu?');
+        const replyText = cleanReplyText(parsed.reply || 'Siap Bos! Ada lagi yang bisa Nela bantu?', true);
         const actions = Array.isArray(parsed.actions) ? parsed.actions : [];
         const executedActions = [];
         const now = Date.now();
@@ -2078,7 +2090,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const finalClean = cleanReplyText(fullText);
+    const finalClean = cleanReplyText(fullText, String(appContext || '').toLowerCase() === 'admin');
     await saveChatSessionLog(sessionId, appContext || 'general', userIdentity || null, lastUserTextForLog, finalClean, false, '');
 
     if (wantStream && streamStarted) {
