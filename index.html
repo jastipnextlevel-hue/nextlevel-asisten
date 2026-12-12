@@ -1322,6 +1322,7 @@
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 
 <script>
@@ -1337,6 +1338,51 @@ const firebaseConfig = {
 
 if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
+
+let _nelaAnonAuthPromise = null;
+function ensureNelaAnonymousAuth() {
+  try {
+    if (!firebase || typeof firebase.auth !== 'function') return Promise.resolve(null);
+    const auth = firebase.auth();
+    if (auth.currentUser) return Promise.resolve(auth.currentUser);
+    if (_nelaAnonAuthPromise) return _nelaAnonAuthPromise;
+    _nelaAnonAuthPromise = new Promise((resolve) => {
+      let settled = false;
+      let triedSignIn = false;
+      let unsub = null;
+      const finish = (u) => {
+        if (settled) return;
+        settled = true;
+        try { if (unsub) unsub(); } catch (e) {}
+        resolve(u || null);
+      };
+      const timer = setTimeout(() => finish(auth.currentUser || null), 8000);
+      unsub = auth.onAuthStateChanged((user) => {
+        if (user) {
+          clearTimeout(timer);
+          finish(user);
+        } else if (!triedSignIn) {
+          triedSignIn = true;
+          auth.signInAnonymously()
+            .then((cred) => {
+              clearTimeout(timer);
+              finish((cred && cred.user) || auth.currentUser || null);
+            })
+            .catch(() => {
+              clearTimeout(timer);
+              finish(null);
+            });
+        }
+      });
+    }).finally(() => {
+      _nelaAnonAuthPromise = null;
+    });
+    return _nelaAnonAuthPromise;
+  } catch (e) {
+    return Promise.resolve(null);
+  }
+}
+ensureNelaAnonymousAuth();
 
 const STORAGE_HISTORY_KEY = 'nela_chat_history_v2_' + ((new URLSearchParams(window.location.search).get('from') || 'general').toLowerCase());
 const STORAGE_SESSION_KEY = 'nela_session_id_v2';
@@ -2144,9 +2190,13 @@ async function retryLastMessage() {
 }
 
 /* ==================== LISTENER REAL-TIME BALASAN OWNER KE PENANYA ==================== */
-function startListeningOwnerReplies() {
+let _nelaOwnerRepliesAttached = false;
+async function startListeningOwnerReplies() {
   const cleanSid = sessionId.replace(/[^a-zA-Z0-9_-]/g, '');
-  if (!cleanSid) return;
+  if (!cleanSid || _nelaOwnerRepliesAttached) return;
+  await ensureNelaAnonymousAuth();
+  if (_nelaOwnerRepliesAttached) return;
+  _nelaOwnerRepliesAttached = true;
   db.ref(`nela_assistant/sessions/${cleanSid}/replies`).on('child_added', (snap) => {
     const val = snap.val();
     const key = snap.key;
