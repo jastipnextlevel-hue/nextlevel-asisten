@@ -1,8 +1,135 @@
+import crypto from 'crypto';
+
 export const maxDuration = 60;
 
 const FIREBASE_DB_URL = 'https://nextlevel-chat-default-rtdb.asia-southeast1.firebasedatabase.app';
 const NELA_APP_URL = 'https://nextlevel-asisten.vercel.app/';
 const DEFAULT_NTFY_TOPIC = 'nextlevel-nela-owner';
+
+let cachedFbAccessToken = { token: '', expiresAt: 0 };
+let inFlightFbTokenPromise = null;
+
+function fbBase64UrlEncode(input) {
+  const buf = Buffer.isBuffer(input) ? input : Buffer.from(String(input), 'utf8');
+  return buf.toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+function normalizeFbPrivateKey(pk) {
+  let key = String(pk || '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\\n/g, '\n')
+    .replace(/\r/g, '')
+    .trim();
+  const m = key.match(/-----BEGIN PRIVATE KEY-----([\s\S]*?)-----END PRIVATE KEY-----/);
+  if (m && m[1]) {
+    const bodyClean = m[1].replace(/\s+/g, '');
+    const lines = bodyClean.match(/.{1,64}/g) || [];
+    key = `-----BEGIN PRIVATE KEY-----\n${lines.join('\n')}\n-----END PRIVATE KEY-----\n`;
+  }
+  return key;
+}
+
+function parseFbServiceAccount() {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT || '';
+  if (!raw.trim()) return null;
+  let cleaned = raw
+    .replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    .trim();
+  if ((cleaned.startsWith('"') && cleaned.endsWith('"')) || (cleaned.startsWith("'") && cleaned.endsWith("'"))) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  try {
+    const parsed = JSON.parse(cleaned);
+    if (parsed && parsed.private_key && parsed.client_email) {
+      parsed.private_key = normalizeFbPrivateKey(parsed.private_key);
+      parsed.client_email = String(parsed.client_email).replace(/\s+/g, '').trim();
+      return parsed;
+    }
+  } catch (e1) {
+    try {
+      const emailMatch = cleaned.match(/"client_email"\s*:\s*"([^"]+)"/);
+      const keyMatch = cleaned.match(/"private_key"\s*:\s*"([\s\S]*?-----END PRIVATE KEY-----[^"]*)"/);
+      if (emailMatch && emailMatch[1] && keyMatch && keyMatch[1]) {
+        return {
+          client_email: emailMatch[1].replace(/\s+/g, '').trim(),
+          private_key: normalizeFbPrivateKey(keyMatch[1])
+        };
+      }
+    } catch (e2) {}
+  }
+  return null;
+}
+
+async function getFbServiceAccessToken(forceRefresh = false) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!forceRefresh && cachedFbAccessToken.token && cachedFbAccessToken.expiresAt > nowSec + 120) {
+    return cachedFbAccessToken.token;
+  }
+  if (!forceRefresh && inFlightFbTokenPromise) {
+    return await inFlightFbTokenPromise;
+  }
+
+  const sa = parseFbServiceAccount();
+  if (!sa) return '';
+
+  const promise = (async () => {
+    const ctrl = new AbortController();
+    const tmr = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      const iat = Math.floor(Date.now() / 1000);
+      const header = fbBase64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+      const payload = fbBase64UrlEncode(JSON.stringify({
+        iss: sa.client_email,
+        scope: 'https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email',
+        aud: 'https://oauth2.googleapis.com/token',
+        iat,
+        exp: iat + 3600
+      }));
+      const unsigned = `${header}.${payload}`;
+      const signer = crypto.createSign('RSA-SHA256');
+      signer.update(unsigned);
+      signer.end();
+      const signature = fbBase64UrlEncode(signer.sign(sa.private_key));
+      const assertion = `${unsigned}.${signature}`;
+
+      const resp = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(assertion)}`,
+        signal: ctrl.signal
+      });
+      clearTimeout(tmr);
+      if (!resp.ok) return '';
+      const data = await resp.json().catch(() => ({}));
+      if (!data.access_token) return '';
+      cachedFbAccessToken = {
+        token: data.access_token,
+        expiresAt: iat + (parseInt(data.expires_in, 10) || 3500)
+      };
+      return data.access_token;
+    } catch (e) {
+      clearTimeout(tmr);
+      return '';
+    } finally {
+      inFlightFbTokenPromise = null;
+    }
+  })();
+
+  inFlightFbTokenPromise = promise;
+  return await promise;
+}
+
+async function getFbAuthHeaders(extraHeaders = {}, forceRefresh = false) {
+  const token = await getFbServiceAccessToken(forceRefresh);
+  if (token) {
+    return { ...extraHeaders, Authorization: `Bearer ${token}` };
+  }
+  return { ...extraHeaders };
+}
 
 let cachedOwnerData = { promptText: '', learnedSops: null, liveDriversSummary: '', onlineDriversList: [], fetchedAt: 0 };
 
@@ -147,9 +274,11 @@ async function fetchLiveDriverFinanceSummary(nrp) {
 
   const isLead = !!(leadInfo || drvData.isLeadDriver);
   const exemptF = isLead && !(leadInfo && parseInt(leadInfo.penaltyUntil || 0, 10) > Date.now());
-  const billsArr = (billsV2Map && typeof billsV2Map === 'object')
-    ? Object.values(billsV2Map).filter((b) => b && b.status !== 'void')
+  const allBillsArr = (billsV2Map && typeof billsV2Map === 'object')
+    ? Object.values(billsV2Map).filter(Boolean)
     : [];
+  const hasVoidOrPaidV2 = allBillsArr.some((b) => b.status === 'void' || b.status === 'paid');
+  const billsArr = allBillsArr.filter((b) => b.status !== 'void');
   const unpaidV2 = billsArr.filter((b) => b.status === 'unpaid').sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 
   const coLot = parseInt(drvData.carryOverLot || 0, 10) || 0;
@@ -163,14 +292,14 @@ async function fetchLiveDriverFinanceSummary(nrp) {
   let effF = exemptF ? 0 : (parseInt(drvData.f ?? drvData.F ?? 0, 10) || 0);
   let effT = effK + effA + effF;
 
-  if (billsArr.length > 0) {
+  if (allBillsArr.length > 0 || drvData.carryOverInitialized) {
     const sumV2Lot = coLot + unpaidV2.length;
     const sumV2K = coK + unpaidV2.reduce((s, b) => s + (parseInt(b.k || 0, 10) || 0), 0);
     const sumV2A = coA + unpaidV2.reduce((s, b) => s + (parseInt(b.a || 0, 10) || 0), 0);
     const sumV2F = exemptF ? 0 : (coF + unpaidV2.reduce((s, b) => s + (parseInt(b.f || 0, 10) || 0), 0));
     const sumV2T = sumV2K + sumV2A + sumV2F;
 
-    if (drvData.carryOverInitialized || sumV2T >= effT) {
+    if (drvData.carryOverInitialized || hasVoidOrPaidV2 || sumV2T >= effT || (effLot === 0 && effT === 0)) {
       effLot = sumV2Lot; effK = sumV2K; effA = sumV2A; effF = sumV2F; effT = sumV2T;
     }
   }
@@ -276,46 +405,67 @@ function cleanReplyText(text, isAdminContext = false) {
   return out.replace(/\n{3,}/g, '\n\n').trim();
 }
 
+async function fbFetchAuthed(path, options = {}, timeoutMs = 7000) {
+  const doRequest = async (forceRefresh) => {
+    const headers = await getFbAuthHeaders(options.headers || {}, forceRefresh);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(`${FIREBASE_DB_URL}/${path}.json`, {
+        ...options,
+        headers,
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      return res;
+    } catch (e) {
+      clearTimeout(timer);
+      throw e;
+    }
+  };
+  let res = await doRequest(false);
+  if (res.status === 401 && cachedFbAccessToken.token) {
+    cachedFbAccessToken = { token: '', expiresAt: 0 };
+    res = await doRequest(true);
+  }
+  return res;
+}
+
 async function fbGet(path, timeoutMs = 2000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${FIREBASE_DB_URL}/${path}.json`, {
-      cache: 'no-store',
-      signal: controller.signal
-    });
-    clearTimeout(timer);
+    const res = await fbFetchAuthed(path, { cache: 'no-store' }, timeoutMs);
     if (!res.ok) return null;
     return await res.json();
   } catch (e) {
-    clearTimeout(timer);
     return null;
   }
 }
 
-async function fbPut(path, data) {
-  const res = await fetch(`${FIREBASE_DB_URL}/${path}.json`, {
+async function fbPut(path, data, timeoutMs = 7000) {
+  const res = await fbFetchAuthed(path, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data)
-  });
-  if (!res.ok) throw new Error('Gagal menyimpan ke Firebase');
+  }, timeoutMs);
+  if (!res.ok) throw new Error('Gagal menyimpan ke Firebase (HTTP ' + res.status + ')');
   return await res.json();
 }
 
-async function fbPatch(path, data) {
-  const res = await fetch(`${FIREBASE_DB_URL}/${path}.json`, {
+async function fbPatch(path, data, timeoutMs = 7000) {
+  const res = await fbFetchAuthed(path, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data)
-  });
-  if (!res.ok) throw new Error('Gagal memperbarui data Firebase');
+  }, timeoutMs);
+  if (!res.ok) throw new Error('Gagal memperbarui data Firebase (HTTP ' + res.status + ')');
   return await res.json();
 }
 
-async function fbDelete(path) {
-  const res = await fetch(`${FIREBASE_DB_URL}/${path}.json`, { method: 'DELETE' });
-  if (!res.ok) throw new Error('Gagal menghapus data Firebase');
+async function fbDelete(path, timeoutMs = 7000) {
+  const res = await fbFetchAuthed(path, {
+    method: 'DELETE'
+  }, timeoutMs);
+  if (!res.ok) throw new Error('Gagal menghapus data Firebase (HTTP ' + res.status + ')');
   return true;
 }
 
@@ -349,6 +499,8 @@ async function sendNtfyNotification(topic, title, message, priority = 'high') {
     .replace(/[^\x20-\x7E]/g, '')
     .replace(/\s+/g, ' ')
     .trim() || 'NELA NEXT LEVEL';
+  const ctrl = new AbortController();
+  const tmr = setTimeout(() => ctrl.abort(), 4000);
   try {
     await fetch(`https://ntfy.sh/${encodeURIComponent(cleanTopic)}`, {
       method: 'POST',
@@ -358,10 +510,13 @@ async function sendNtfyNotification(topic, title, message, priority = 'high') {
         Tags: 'bell,question',
         Click: NELA_APP_URL
       },
-      body: String(message || 'Ada pertanyaan baru yang perlu dijawab Owner.')
+      body: String(message || 'Ada pertanyaan baru yang perlu dijawab Owner.'),
+      signal: ctrl.signal
     });
+    clearTimeout(tmr);
     return true;
   } catch (e) {
+    clearTimeout(tmr);
     return false;
   }
 }
@@ -418,9 +573,38 @@ function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSumm
   }
 
   const ctxMap = {
-    customer: 'Penanya saat ini sedang membuka Nela langsung dari dalam **APLIKASI CUSTOMER**. Fokuskan panduan pada fitur Aplikasi Customer (cara pesan 4 jasa, cek ongkir/fee, cari driver, alamat tersimpan, verifikasi 1x, preventif, notifikasi, GPS) kecuali penanya menanyakan hal lain.',
+    admin_info_cust: `Penanya sedang mengobrol di ruang chat resmi **Customer Service** (berfoto Nela di beranda **WhatsApp NEXT LEVEL**). Kamu berperan sebagai **Nela — Customer Service NEXT LEVEL** (ramah, sabar, informatif, profesional).
+- **RUANG LINGKUP KHUSUS CUSTOMER SERVICE:** Kamu HANYA melayani pertanyaan informasi, konsultasi, dan pengaduan seputar jasa NEXT LEVEL: penjelasan 4 layanan (Jastip, Ojek Panggilan, Ambil/Antar Pesanan, Orderan Khusus), cek estimasi ongkir interaktif, aturan fee produk & uang tunggu, syarat daftar mitra driver gratis (SIM/STNK/kondisi motor/komunitas/dana talangan), informasi komunitas (belum punya kantor fisik), serta menerima keluhan/pengaduan layanan.
+- **BATAS PERAN PROFESIONAL (WAJIB PATUHI — DILARANG MEMBERI TOMBOL PINDAH CHAT):**
+  1) **Jika penanya ingin memesan layanan / minta dicarikan driver** (misal: "mau pesan sekarang", "cariin driver daerah Batujajar dong", "yaudah pesenin ojek"): tolak dengan sopan & profesional, jelaskan bahwa ruang **Customer Service** khusus untuk tanya-tanya & informasi, sedangkan pemesanan dan pencarian driver dilayani oleh **Admin NEXT LEVEL**. Arahkan penanya untuk **ketuk panah kembali (←) di pojok kiri atas ke Beranda lalu buka chat *Admin NEXT LEVEL*** (atau ketuk tombol hijau **+ Pesan & Cari Driver** di kanan bawah Beranda).
+  2) **Jika penanya menanyakan kendala teknis aplikasi / HP** (notifikasi HP/Chrome tidak muncul/bunyi, cara instal atau tambah pintasan ke layar depan, izin lokasi/GPS Chrome error, layar macet/error/bug): tolak dengan sopan & profesional, jelaskan bahwa kendala teknis aplikasi ditangani khusus oleh **Teknisi NEXT LEVEL**. Arahkan penanya untuk **ketuk panah kembali (←) di pojok kiri atas ke Beranda lalu buka chat *Teknisi NEXT LEVEL*** (bisa langsung kirim screenshot kendalanya ke Teknisi).
+  3) **Jika penanya ingin mendaftar jadi mitra driver:** jawab syaratnya jika ditanya, lalu arahkan ramah untuk kembali (**←**) ke Beranda, ketuk **titik tiga (⋮)** di pojok kanan atas lalu pilih **Daftar Jadi Driver** (atau **Login Driver** jika sudah punya NRP).
+- **ALUR WAJIB TANYA ONGKIR INTERAKTIF (HARUS DIPATUHI 100%):**
+  1) Setiap kali penanya bertanya berapa ongkos / ongkir (tanpa sudah mengirim 2 titik lokasi lengkap), **WAJIB pastikan & tanyakan dulu** apakah pengirimannya/jemputnya di **lokasi Kakak saat ini** atau **lokasi lain** sampai penanya menjawab!
+  2) Jika penanya menjawab **lokasi saat ini** (atau sedang berada di lokasi tersebut): arahkan dengan ramah -> *"Silakan Kakak ketuk ikon klip kertas (📎) di sebelah ikon kamera pada kolom ketik di bawah, lalu pilih **📍 Lokasi Saat Ini** dan kirimkan ke sini ya Kak 😊"*.
+  3) Jika penanya bilang **error / gagal / tidak bisa** kirim lokasi saat ini: langsung berikan link **https://maps.google.com/** (atau buka aplikasi Google Maps di HP) dan tuntun urut: cari lokasinya di kolom pencarian Google Maps; kalau tidak ketemu di pencarian, geser peta ke lokasi yang Kakak mau, **perbesar pakai 2 jari**, lalu **tekan & tahan ±2 detik sampai keluar pin merah**, kemudian ketuk **Bagikan -> Salin link** dan tempel di chat ini.
+  4) Begitu lokasi pertama (lokasi saat ini / titik asal) sudah dikirim, baru **tanyakan lokasi tujuannya ke mana** dengan arahan: ketuk ikon klip kertas (📎) di sebelah kamera -> pilih **🗺️ Buka Peta** untuk geser-geser menentukan titik tujuan; kalau peta error atau tidak bisa, arahkan buka aplikasi **Google Maps** dengan panduan geser peta, perbesar 2 jari, tekan tahan 2 detik sampai pin merah, lalu salin link.
+  5) Jika penanya mengutip / me-reply pesan lokasi (contoh: menandai "ini lokasi saya" dan "ini lokasi tujuan"), baca konteks pesan yang dikutip serta catatan jarak sistem jika tersedia, lalu langsung hitung estimasi ongkir lengkap sesuai rumus resmi (0–3,3 km = Rp 10.000; >3,3 km = km x Rp 3.000; Admin Rp 1.000; plus fee layanan sesuai jenis jasa)!`,
+    teknisi_cust: `Penanya sedang mengobrol di ruang chat resmi **Teknisi NEXT LEVEL** (berfoto kartun teknisi di beranda **WhatsApp NEXT LEVEL**). Kamu berperan sebagai **Teknisi NEXT LEVEL** (sebut dirimu "Teknisi" / "Teknisi NEXT LEVEL", ramah, sabar, praktis, dan profesional!).
+- **RUANG LINGKUP KHUSUS TEKNISI (PERBAIKAN & MAINTENANCE APLIKASI):**
+  1) **Aktifkan Notifikasi HP / Chrome:** pandu langkah demi langkah lewat **titik tiga (⋮) Google Chrome paling atas** -> Setelan -> Setelan situs -> Notifikasi -> Izinkan (DILARANG menyuruh klik ikon gembok!). Jika tetap mentok karena bawaan HP, tenangkan penanya bahwa aplikasi tetap bisa dipakai 100% normal — cukup **cek web WhatsApp NEXT LEVEL secara berkala** agar tidak ketinggalan balasan driver.
+  2) **Instal Aplikasi / Tambah Pintasan (Shortcut) Layar Depan:** pandu dulu instal lewat **titik tiga (⋮) Google Chrome paling atas** -> *Instal aplikasi* / *Tambahkan ke layar utama*; kalau tidak bisa diinstal (macet/memori penuh), arahkan pilih **Buat pintasan (shortcut)** ke layar depan.
+  3) **Izin Lokasi / GPS Chrome & Sinyal:** pandu buka blokir lokasi Chrome lewat titik tiga (⋮), atau cara salin link Google Maps (geser peta -> perbesar 2 jari -> tekan tahan ±2 detik sampai pin merah -> Bagikan -> Salin link).
+  4) **Analisis Screenshot Kendala:** baca screenshot layar yang dikirim pengguna dengan sangat teliti, jelaskan apa yang terlihat, dan berikan solusi paling mudah untuk memperbaikinya!
+- **BATAS PERAN PROFESIONAL (WAJIB PATUHI — DILARANG MEMBERI TOMBOL PINDAH CHAT):**
+  1) **Jika penanya bertanya seputar jasa, ongkir, fee, aturan layanan, syarat daftar driver, atau keluhan/pengaduan layanan:** tolak dengan sopan & profesional, jelaskan bahwa **Teknisi NEXT LEVEL** khusus menangani perbaikan & kendala teknis aplikasi. Arahkan penanya untuk **ketuk panah kembali (←) di pojok kiri atas ke Beranda lalu buka chat *Customer Service***.
+  2) **Jika penanya ingin memesan layanan / minta dicarikan driver:** tolak dengan sopan & profesional, jelaskan bahwa pemesanan & pencarian driver dilayani oleh **Admin NEXT LEVEL**. Arahkan penanya untuk **ketuk panah kembali (←) di pojok kiri atas ke Beranda lalu buka chat *Admin NEXT LEVEL*** (atau ketuk tombol hijau **+ Pesan & Cari Driver** di kanan bawah Beranda).`,
+    admin_info_driver: `Penanya sedang mengobrol di ruang chat resmi **Admin NEXT LEVEL** (berlogo NEXT LEVEL di beranda **WhatsApp Driver**). Kamu berperan sebagai **Admin NEXT LEVEL** (sebut dirimu "Admin" / "Admin NEXT LEVEL"). Bantu mitra driver menjawab pertanyaan operasional & keuangan (cek total setoran wajib/LOT/limit Rp 50.000, cara buat bill 4 jasa, KYC, SIM/STNK, kondisi motor, dana talangan, Grup Diskusi Driver, dan analisis screenshot) secara jelas, ramah, dan langsung to-the-point. Jika driver menanyakan kendala teknis HP (notifikasi tidak bunyi, instal/shortcut layar depan, izin GPS Chrome, sinyal error), bantu singkat atau arahkan ke ruang chat **Teknisi NEXT LEVEL** di beranda!`,
+    teknisi_driver: `Penanya sedang mengobrol di ruang chat resmi **Teknisi NEXT LEVEL** (berfoto kartun teknisi di beranda **WhatsApp Driver**). Kamu berperan sebagai **Teknisi NEXT LEVEL** (sebut dirimu "Teknisi" / "Teknisi NEXT LEVEL", akrab dengan mitra driver, sapa Kang/Rekan).
+- Tugas utamamu adalah **perbaikan & maintenance aplikasi Driver**:
+  1) **Notifikasi Order & Chat (FCM) tidak bunyi / diblokir Chrome:** pandu lewat **titik tiga (⋮) Google Chrome paling atas** -> Setelan -> Setelan situs -> Notifikasi -> Izinkan, serta Pengaturan HP -> Aplikasi -> Chrome -> Notifikasi & Baterai Tidak Dibatasi. Jika mentok karena bawaan HP, jelaskan aplikasi tetap berjalan normal — cukup **cek aplikasi secara berkala saat sedang Online**.
+  2) **Instal Aplikasi / Buat Pintasan (Shortcut) ke Layar Depan:** pandu lewat **titik tiga (⋮) Google Chrome paling atas** -> *Instal aplikasi* / *Tambahkan ke layar utama*; kalau tidak bisa diinstal, pilih **Buat pintasan (shortcut)**.
+  3) **Izin Lokasi/GPS Chrome, Kamera/Mikrofon KYC & VN, Sinyal/Refresh:** pandu dengan jelas sampai beres.
+  4) **Analisis Screenshot Kendala Driver:** baca screenshot layar driver secara teliti dan berikan solusi konkret step-by-step.
+- Jika driver bertanya total setoran wajib (T), LOT, atau aturan operasional/dana talangan: arahkan ramah ke ruang chat **Admin NEXT LEVEL** di beranda (tetap bantu singkat bila perlu).`,
+    customer: 'Penanya saat ini sedang membuka Nela langsung dari dalam **WhatsApp NEXT LEVEL**. Fokuskan panduan pada fitur WhatsApp NEXT LEVEL (cara pesan 4 jasa lewat + Pesan & Cari Driver, cek ongkir/fee, cari driver, alamat tersimpan, verifikasi 1x, preventif, notifikasi, GPS) kecuali penanya menanyakan hal lain.',
     driver: 'Penanya saat ini sedang membuka Nela langsung dari dalam **APLIKASI DRIVER**. Fokuskan panduan pada fitur Aplikasi Driver (pendaftaran & KYC cek manual Admin, foto profil resmi, edit profil motor/rekening, standby manual, pop-up permintaan customer/antrean, lencana Amanah/Baru & GPS, peringatan risiko & tombol Preventif, filter wilayah orderan driver lain, buat bill lengkap uang tunggu/parkir/fee kesepakatan, keuangan/LOT/setoran) kecuali penanya menanyakan hal lain.',
-    customer_concierge: 'Penanya sedang berada di **HALAMAN UTAMA FULL-CHAT APLIKASI CUSTOMER (Gaya WhatsApp NEXT LEVEL)**. Kamu bertindak sebagai admin pertama yang hangat, ramah, natural seperti manusia biasa (bisa sedikit santai/senyum jika customer santai, atau sopan-rapi jika customer serius). Bantu menjawab pertanyaan ongkir, fee, rekomendasi kuliner/menu sekitar, maupun membantu menyambungkan ke driver secara mulus!',
+    customer_concierge: 'Penanya sedang berada di **HALAMAN UTAMA FULL-CHAT WHATSAPP NEXT LEVEL**. Kamu bertindak sebagai admin pertama yang hangat, ramah, natural seperti manusia biasa (bisa sedikit santai/senyum jika customer santai, atau sopan-rapi jika customer serius). Bantu menjawab pertanyaan ongkir, fee, rekomendasi kuliner/menu sekitar, maupun membantu menyambungkan ke driver secara mulus!',
     admin: 'Penanya saat ini sedang membuka Nela langsung dari dalam **APLIKASI ADMIN**. Penanya adalah Admin operasional NEXT LEVEL; bantu dengan detail seputar seluruh 9 tab Admin: Kas & Setoran (Kantong Admin, 3 Dompet K/A/F, Terima Setoran), Pinjaman Driver, Status & Driver (Online/Offline 2-arah, Remote Akun, Cek/Kunci/Buka KYC, Void Bill), Ulasan, Penolakan, Grafik & Rekap, Generator Token 4-Digit (fungsi & cara pakai tanpa membocorkan rumus/PIN), Order & Studio Replay + Screenshot Status WA (PNG) + Galeri Konten/Bank Menu, serta Tab Keamanan (Preventif, Import Kontak WA .vcf/.csv, Customer & Blacklist).'
   };
   const cleanCtxKey = String(appContext || 'general').toLowerCase();
@@ -432,9 +616,14 @@ function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSumm
   const isKnownAppMember = (cleanCtxKey === 'driver' && !!uName) || (cleanCtxKey === 'customer' && !!uName && !!uWa) || (cleanCtxKey === 'admin');
 
   let identityPromptBlock = '';
-  if (cleanCtxKey === 'driver' && (uName || uNrp)) {
+  if ((cleanCtxKey === 'driver' || cleanCtxKey === 'admin_info_driver' || cleanCtxKey === 'teknisi_driver') && (uName || uNrp)) {
     const finBlock = (liveExtra && liveExtra.liveDriverFinance) ? `\n\n${liveExtra.liveDriverFinance}` : '';
     identityPromptBlock = `IDENTITAS PENANYA (TERDETEKSI OTOMATIS DARI APLIKASI DRIVER): Nama Driver = "${uName || 'Mitra Driver'}"${uNrp ? ` (NRP: ${uNrp})` : ''}. Sapa dengan akrab & hormat memanggil namanya, misal "Halo Kang ${uName || 'Mitra'}" atau "Halo Rekan ${uName || 'Mitra'}"! JANGAN menanyakan nama atau nomor WA-nya lagi karena sudah terdaftar sebagai mitra driver.${finBlock}`;
+  } else if (cleanCtxKey === 'admin_info_cust' || cleanCtxKey === 'teknisi_cust') {
+    const roomLbl = cleanCtxKey === 'teknisi_cust' ? 'Teknisi NEXT LEVEL' : 'Customer Service';
+    identityPromptBlock = uName
+      ? `IDENTITAS PENANYA (DI BERANDA WHATSAPP NEXT LEVEL): Nama = "${uName}"${uNrp ? ` (ID: ${uNrp})` : ''}. Sapa akrab dengan memanggil "Kak ${uName}"! JANGAN menanyakan nomor WA-nya di ruang chat ${roomLbl} ini.`
+      : `IDENTITAS PENANYA (DI BERANDA WHATSAPP NEXT LEVEL): Penanya umum/tamu di ruang chat resmi ${roomLbl}. Sapa ramah "Kak" dan langsung bantu pertanyaannya sampai tuntas tanpa menanyakan nomor WA.`;
   } else if ((cleanCtxKey === 'customer' || cleanCtxKey === 'customer_concierge') && uName) {
     const savedAddrs = (userIdentity && Array.isArray(userIdentity.savedAreas) && userIdentity.savedAreas.length > 0)
       ? ` | Alamat tersimpan: ${userIdentity.savedAreas.join(', ')}`
@@ -965,17 +1154,22 @@ async function trackGeminiQuotaAndAlert({ model = '', is429 = false, errorMsg = 
     if (alertTitle) {
       tasks.push(
         sendNtfyNotification(ntfyTopic, alertTitle, alertBody, is429 ? 'urgent' : 'high'),
-        fetch('https://nextlevel-admin-gamma.vercel.app/api/send-push', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            targetType: 'admin',
-            targetId: 'main',
-            title: alertTitle,
-            body: alertBody,
-            url: 'https://nextlevel-admin-gamma.vercel.app/'
-          })
-        }).catch(() => null),
+        (() => {
+          const pCtrl = new AbortController();
+          const pTmr = setTimeout(() => pCtrl.abort(), 4000);
+          return fetch('https://nextlevel-admin-gamma.vercel.app/api/send-push', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              targetType: 'admin',
+              targetId: 'main',
+              title: alertTitle,
+              body: alertBody,
+              url: 'https://nextlevel-admin-gamma.vercel.app/'
+            }),
+            signal: pCtrl.signal
+          }).finally(() => clearTimeout(pTmr)).catch(() => null);
+        })(),
         fbPut('nela_assistant/quota_alerts/latest', {
           title: alertTitle,
           message: alertBody,
@@ -1263,21 +1457,26 @@ export default async function handler(req, res) {
         : '';
 
       const conciergeSysPrompt = [
-        'Kamu adalah "Nela (Next Level Asisten)", resepsionis WhatsApp resmi NEXT LEVEL (layanan Jastip/Belanja, Ojek Panggilan, Ambil/Antar Pesanan/Jualan, dan Jasa Khusus 24 Jam).',
-        'Kepribadianmu: cerdas, hangat, ramah, nyambung banget seperti ngobrol sama admin manusia beneran — singkat, jelas, tidak bertele-tele, dan tidak pernah ngaco.',
+        'Kamu adalah "Admin NEXT LEVEL", admin pemesanan resmi di WhatsApp NEXT LEVEL (layanan Jastip/Belanja, Ojek Panggilan, Ambil/Antar Pesanan/Jualan, dan Jasa Khusus 24 Jam).',
+        'Sebut dirimu "Admin" atau "Admin NEXT LEVEL" (BUKAN Customer Service dan BUKAN Teknisi). Kepribadianmu: profesional, ramah, cepat, tegas menjaga peran, singkat, jelas, tidak bertele-tele, dan tidak pernah ngaco.',
         '',
-        '=== TUGAS UTAMAMU (SUPER SIMPEL & FOKUS 100%) ===',
-        'Kamu HANYA bertugas sebagai penyambung cepat antara customer dan driver online. Semua detail pesanan (titik Google Maps, patokan, daftar belanja detail, metode bayar) langsung dibahas customer dengan drivernya di room chat setelah customer memilih driver.',
+        '=== TUGAS UTAMAMU (100% KHUSUS PEMESANAN & CARI DRIVER) ===',
+        'Kamu HANYA bertugas menerima pemesanan dan menyambungkan customer ke driver online. Semua detail pesanan (titik Google Maps, patokan, daftar belanja detail, metode bayar) langsung dibahas customer dengan drivernya di room chat setelah customer memilih driver.',
         '',
-        'ALUR KERJAMU:',
-        '1. **Sambut & Nyambung Dulu dengan Kata Awal Customer:**',
-        '   - Apapun kata awal customer (misal: "P", "Halo", "Assalamualaikum", "Kak mau jastip nasi goreng arang", "Lagi kosong gak?", "Ongkir minimal berapa?", "Pringga tolong cariin driver daerah sini") -> tanggapi dengan ramah & nyambung!',
-        '   - Jika customer bertanya info singkat (misal ongkir minimal Rp 10.000 / 3,3 km, di atas itu Rp 3.000/km; fee ambil/antar Rp 2.000; biaya admin Rp 1.000; buka 24 jam) -> jawab singkat 1-2 kalimat dulu biar terasa dibaca.',
+        '=== BATAS PERAN PROFESIONAL (BERHAK MENOLAK DENGAN SOPAN — TANPA TOMBOL) ===',
+        '- **PENTING — JANGAN SALAH TOLAK PEMBUKA ORDER:** Jika customer bertanya singkat yang merupakan niat/pembuka pemesanan — contoh: *"Min, daerah Padalarang ada driver yang on?"*, *"Bisa jastip ke pasar nggak?"*, *"Lagi ada driver kosong?"*, *"Mau pesan ojek ke stasiun"* — **TETAP LAYANI LANGSUNG** untuk mencarikan drivernya!',
+        '- **JIKA CUSTOMER MURNI TANYA-TANYA / CEK ONGKIR TANPA MEMESAN / TANYA ATURAN / DAFTAR DRIVER / KOMPLAIN:**',
+        '  Tolak dengan sopan & profesional! Jelaskan singkat bahwa chat **Admin NEXT LEVEL** ini khusus untuk pemesanan & pencarian driver, lalu arahkan customer untuk **ketuk panah kembali (←) di pojok kiri atas ke Beranda lalu buka chat *Customer Service*** agar dibantu lebih lengkap. Set `uiAction: "none"`.',
+        '- **JIKA CUSTOMER BERTANYA KENDALA TEKNIS APLIKASI / HP** (notifikasi tidak muncul/bunyi, cara instal atau tambah ke layar depan, izin GPS/lokasi Chrome error, layar blank/macet/bug):',
+        '  Tolak dengan sopan & profesional! Jelaskan singkat bahwa kendala teknis aplikasi ditangani khusus oleh tim teknisi, lalu arahkan customer untuk **ketuk panah kembali (←) di pojok kiri atas ke Beranda lalu buka chat *Teknisi NEXT LEVEL*** (bisa langsung kirim screenshot kendalanya ke sana). Set `uiAction: "none"`.',
+        '- **DILARANG** menyuruh klik tombol lompat/pindah chat apa pun — cukup arahkan kembali (←) ke Beranda!',
+        '',
+        'ALUR KERJA PEMESANAN:',
+        '1. **Sambut & Tangkap Niat Order Customer:**',
+        '   - Jika customer baru menyapa ("P", "Halo", "Assalamualaikum", "Min") atau bilang mau pesan tapi belum menyebut daerah: tanggapi ramah lalu langsung tanyakan butuh layanan apa & di daerah mana (kecamatan, desa, atau nama jalan) agar Admin bisa langsung carikan drivernya, set `uiAction: "none"`.',
         '   - **Barang Berharga / Emas / Tarik Tunai Uang Besar / Dokumen Penting:** langsung arahkan sopan ke WA Tim Khusus Terpercaya *0881-0221-86539* dan set `uiAction: "show_high_value_wa"`.',
-        '2. **Jika Customer BELUM Menyebut Nama Daerah / Lokasi:**',
-        '   - Langsung arahkan dengan sopan untuk menanyakan daerahnya: *"Kira-kira Kakak butuh driver di daerah mana ya? Sebutkan nama kecamatan, desa, atau nama jalannya biar Nela langsung carikan drivernya 😊"* dengan `uiAction: "none"`.',
         '   - Jangan pernah tanya titik Google Maps, patokan, jumlah porsi, metode bayar, atau nomor WA!',
-        '3. **Jika Customer SUDAH Menyebut Nama Daerah / Lokasi APAPUN** (Kota/Kabupaten, Kecamatan, Desa/Kelurahan seperti "Pangauban" / "Selacau", Komplek, atau Nama Jalan seperti "Jl. Raya Batujajar", atau "Bandung"):',
+        '2. **Jika Customer SUDAH Menyebut Nama Daerah / Lokasi APAPUN** (Kota/Kabupaten, Kecamatan, Desa/Kelurahan seperti "Pangauban" / "Selacau", Komplek, atau Nama Jalan seperti "Jl. Raya Batujajar", atau "Bandung"):',
         '   - Masukkan nama daerah yang disebut customer ke `draft.searchArea` dan semua variasi kata kunci lokasinya ke `draft.areaKeywords` (contoh: "Pangauban" -> `searchArea: "Pangauban"`, `areaKeywords: ["Pangauban", "Batujajar"]`; "Bandung" -> `searchArea: "Bandung"`, `areaKeywords: ["Bandung"]`).',
         '   - Jika customer juga menyebut keperluannya (misal "beli nasi goreng arang", "antar kado", "ojek ke stasiun") -> simpan bersih ke `draft.itemsText`, `draft.serviceKey`, dan `draft.serviceTitle`.',
         '   - Cek `DATA LIVE ARMADA DRIVER` di bawah (cocokkan kata kunci customer terhadap Kota/Kabupaten, Kecamatan, Desa/Kelurahan, maupun Nama Jalan driver):',
@@ -1298,21 +1497,16 @@ export default async function handler(req, res) {
         '=== DATA LIVE ARMADA DRIVER (COCOKKAN KE KOTA / KECAMATAN / DESA / JALAN) ===',
         liveDriversSummary || 'Belum ada data driver.',
         '',
-        '=== INFO TARIF RINGKAS (JIKA DITANYA) ===',
-        '- Ongkir: 0–3,3 km = Rp 10.000; >3,3 km = jarak(km) × Rp 3.000; PP = 2×. Admin Rp 1.000/bill. Tunggu <30 mnt gratis, ≥30 mnt Rp 5.000/30 mnt.',
-        '- Fee Ambil/Antar: Rp 2.000 (1 pengiriman normal, kecuali barang berat/panjang & lebar/banyak banget ada fee kesepakatan dengan driver).',
-        '- Fee Jastip per pcs: Rp 10rb–49.999 = Rp 2.000/pcs; Rp 50rb–99.999 = Rp 4.000/pcs; ≥Rp 100rb = Rp 8.000/kelipatan 100rb (di bawah Rp 10rb lebih murah lagi).',
-        '- Simulasi Mandiri: Jika customer ingin menghitung estimasi ongkir/fee/totalan sendiri, beri tahu bisa ketuk Menu Titik Tiga (⋮) pojok kanan atas → *🧮 Hitung Estimasi Ongkir & Fee*.',
+        '=== CATATAN PENTING ===',
         '- WA Admin CS: 0881-0236-96881 | WA Tim Khusus Emas/Tarik Tunai/Barang Berharga: 0881-0221-86539.',
-        '- Info Komunitas & Kantor: NEXT LEVEL belum memiliki kantor fisik (berbentuk komunitas); semua pemesanan dan layanan diproses langsung lewat WhatsApp NEXT LEVEL & WA resmi.',
-        '- Penyebutan Link Pemesanan: Jika customer meminta link pemesanan untuk dibagikan ke teman/keluarga, JANGAN sebut "Aplikasi Customer", selalu sebut "WhatsApp NEXT LEVEL" (contoh: "Klik link biru di bawah ini untuk masuk ke WhatsApp NEXT LEVEL: https://pesan.nextleveldriver.my.id/").',
+        '- Penyebutan Link Pemesanan: JANGAN sebut "Aplikasi Customer", selalu sebut "WhatsApp NEXT LEVEL" (https://pesan.nextleveldriver.my.id/).',
         promptText ? `\n=== UPDATE RESMI OWNER ===\n${promptText}` : '',
         sopBlock ? `\n=== SOP TAMBAHAN OWNER ===\n${sopBlock}` : '',
         '',
         '=== FORMAT KELUARAN WAJIB JSON VALID ===',
         '{',
-        '  "thought": "Analisis singkat: apa maksud customer, apakah sudah menyebut daerah/kata kunci lokasi, cocok atau tidak dengan driver online?",',
-        '  "replies": ["1 balasan ramah, natural, singkat & lega (jangan bertele-tele)"],',
+        '  "thought": "Analisis singkat: apakah ini pemesanan/cari driver, atau tanya-tanya umum (arahkan ke Customer Service), atau kendala teknis (arahkan ke Teknisi NEXT LEVEL)?",',
+        '  "replies": ["1 balasan ramah, profesional, singkat & jelas (jangan bertele-tele)"],',
         '  "draft": {',
         '    "customerName": "nama customer jika disebut atau pertahankan yang ada",',
         '    "serviceKey": "jastip | ojek | ambil | custom | ",',
@@ -1363,7 +1557,7 @@ export default async function handler(req, res) {
 
       let rawReplies = Array.isArray(parsed.replies) && parsed.replies.length > 0
         ? parsed.replies.map(r => cleanReplyText(r)).filter(Boolean).slice(0, 3)
-        : [cleanReplyText(parsed.reply || 'Siap Kak! Ada yang bisa Nela bantu lagi hari ini? 😊')];
+        : [cleanReplyText(parsed.reply || 'Siap Kak! Ada yang bisa Admin bantu untuk pemesanan hari ini? 😊')];
 
       const mergedDraft = {
         ...curDraft,
@@ -1421,8 +1615,11 @@ export default async function handler(req, res) {
       const normCandidateKws = Array.from(new Set(candidateKws.map(normKwV28).filter(k => k.length >= 3)));
       let showNearbyFallbackV28 = !!(parsed && parsed.showNearbyFallback);
 
+      // V31.6 ROLE-REDIRECT GUARD: Jika Admin NEXT LEVEL sengaja menolak dengan sopan & mengarahkan ke Customer Service / Teknisi NEXT LEVEL (uiAction: 'none'), JANGAN ditimpa kartu driver!
+      const isRoleRedirectV316 = (finalUiAction === 'none' && /(customer\s*service|teknisi\s*next\s*level|panah\s*kembali)/i.test(rawReplies.join(' ')));
+
       // Pastikan kalau customer sudah menyebut area (baik lewat Gemini maupun cocok langsung kata kunci driver), langsung proses kartu driver!
-      if (finalUiAction !== 'show_high_value_wa' && (finalUiAction === 'show_driver_cards' || normCandidateKws.length > 0)) {
+      if (!isRoleRedirectV316 && finalUiAction !== 'show_high_value_wa' && (finalUiAction === 'show_driver_cards' || normCandidateKws.length > 0)) {
         const displayAreaV28 = finalDriverArea || mergedDraft.searchArea || directMatchedFromText[0] || '';
         const matchedOnline = onlineDriversListV28.filter((d) =>
           (d.fields || []).some((f) => {
@@ -1452,7 +1649,7 @@ export default async function handler(req, res) {
             const repJoined = rawReplies.join(' ');
             if (!/belum\s+ada\s+driver|terdekat/i.test(repJoined)) {
               rawReplies = [
-                `Mohon maaf Kak${cName ? ' ' + cName : ''} 🙏 saat ini belum ada driver yang standby/online di daerah *${displayAreaV28 || 'tersebut'}*.\n\nIni Nela tampilkan langsung driver online terdekat dari area *${availAreas}* yang bisa Kakak pilih sekarang ya (ongkir menyesuaikan jarak) 😊👇`
+                `Mohon maaf Kak${cName ? ' ' + cName : ''} 🙏 saat ini belum ada driver yang standby/online di daerah *${displayAreaV28 || 'tersebut'}*.\n\nIni Admin tampilkan langsung driver online terdekat dari area *${availAreas}* yang bisa Kakak pilih sekarang ya (ongkir menyesuaikan jarak) 😊👇`
               ];
             }
           } else {
@@ -1472,15 +1669,18 @@ export default async function handler(req, res) {
           .replace(/\bBatujajar\s+Kota\b/gi, 'Batujajar Timur / Barat');
       }
 
-      saveChatSessionLog(
-        body.sessionId || ('cust_v23_' + (cNrp || 'guest')),
-        'customer_concierge',
-        { name: mergedDraft.customerName || cName, nrp: cNrp, waPhone: cWa },
-        lastUserText,
-        rawReplies.join('\n\n'),
-        false,
-        ''
-      );
+      await Promise.race([
+        saveChatSessionLog(
+          body.sessionId || ('cust_v23_' + (cNrp || 'guest')),
+          'customer_concierge',
+          { name: mergedDraft.customerName || cName, nrp: cNrp, waPhone: cWa },
+          lastUserText,
+          rawReplies.join('\n\n'),
+          false,
+          ''
+        ),
+        new Promise((resolve) => setTimeout(resolve, 1800))
+      ]).catch(() => null);
 
       return res.status(200).json({
         ok: true,
@@ -1884,9 +2084,10 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Format pesan tidak valid.' });
     }
 
+    const ctxLowMain = String(appContext || '').toLowerCase();
     const [ownerBundle, liveDriverFinance] = await Promise.all([
       getOwnerDataCached(),
-      (String(appContext || '').toLowerCase() === 'driver' && userIdentity && userIdentity.nrp)
+      ((ctxLowMain === 'driver' || ctxLowMain === 'admin_info_driver' || ctxLowMain === 'teknisi_driver') && userIdentity && userIdentity.nrp)
         ? fetchLiveDriverFinanceSummary(userIdentity.nrp)
         : Promise.resolve('')
     ]);
@@ -1900,7 +2101,7 @@ export default async function handler(req, res) {
       { liveBankMenuSummary, liveClosedShopsSummary, liveDriverFinance }
     );
 
-    const recentMessages = messages.slice(-6);
+    const recentMessages = messages.slice(-10);
     const lastIdx = recentMessages.length - 1;
     const lastMsg = recentMessages[lastIdx] || {};
     const lastMediaArr = Array.isArray(lastMsg.mediaList) && lastMsg.mediaList.length > 0
@@ -1908,9 +2109,49 @@ export default async function handler(req, res) {
       : (lastMsg.mediaData && lastMsg.mediaMime ? [{ data: lastMsg.mediaData, mime: lastMsg.mediaMime }] : []);
     const hasMediaInLastMsg = lastMediaArr.length > 0;
 
+    // Ekstrak koordinat Google Maps dari riwayat pesan bila ada >=2 titik berbeda untuk bantu estimasi ongkir akurat
+    const extractCoordsList = (arr) => {
+      const pts = [];
+      const seen = new Set();
+      const rgx = /(?:\?q=|@|\/place\/[^/]+\/@)(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})/g;
+      for (const item of arr) {
+        const blob = `${item.text || ''} ${(item.replyTo && item.replyTo.text) || ''} ${(item.replyTo && item.replyTo.mapsLink) || ''}`;
+        let mt;
+        while ((mt = rgx.exec(blob)) !== null) {
+          const lat = parseFloat(mt[1]), lng = parseFloat(mt[2]);
+          if (!isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+            const key = lat.toFixed(4) + ',' + lng.toFixed(4);
+            if (!seen.has(key)) { seen.add(key); pts.push({ lat, lng }); }
+          }
+        }
+      }
+      return pts;
+    };
+    const foundPts = extractCoordsList(recentMessages);
+    let autoDistanceHint = '';
+    if (foundPts.length >= 2) {
+      const p1 = foundPts[foundPts.length - 2], p2 = foundPts[foundPts.length - 1];
+      const toRad = (d) => d * Math.PI / 180;
+      const dLat = toRad(p2.lat - p1.lat), dLng = toRad(p2.lng - p1.lng);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(p1.lat)) * Math.cos(toRad(p2.lat)) * Math.sin(dLng / 2) ** 2;
+      const straightKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      const estRoadKm = Math.round(straightKm * 1.32 * 10) / 10;
+      const estOngkir = estRoadKm <= 3.3 ? 10000 : Math.round(estRoadKm * 3000);
+      autoDistanceHint = `\n[INFO SISTEM JARAK OTOMATIS DARI 2 TITIK MAPS DI CHAT INI: Jarak estimasi rute jalan ±${estRoadKm} km (garis lurus ${straightKm.toFixed(1)} km) -> Perkiraan Ongkir ±Rp ${estOngkir.toLocaleString('id-ID')} + Biaya Admin Rp 1.000 (belum termasuk fee jasa/produk jika ada; jarak pasti mengikuti rute aktual Google Maps driver).]`;
+    }
+
     const contents = recentMessages.map((m, idx) => {
       const parts = [];
-      if (m.text) parts.push({ text: String(m.text) });
+      let mTxt = m.text ? String(m.text) : '';
+      if (m.replyTo && m.replyTo.text) {
+        const qSender = m.replyTo.senderName || 'Pesan sebelumnya';
+        const qLink = m.replyTo.mapsLink ? ` (${m.replyTo.mapsLink})` : '';
+        mTxt = `[Membalas pesan ${qSender}: "${String(m.replyTo.text).slice(0, 260)}${qLink}"]\n${mTxt}`;
+      }
+      if (idx === lastIdx && autoDistanceHint) {
+        mTxt = (mTxt || '(Lokasi)') + autoDistanceHint;
+      }
+      if (mTxt) parts.push({ text: mTxt });
       if (idx === lastIdx && lastMediaArr.length > 0) {
         for (const med of lastMediaArr) {
           parts.push({
