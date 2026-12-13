@@ -379,8 +379,9 @@ let lastTextModel = '';
 let lastVisionModel = '';
 const CACHE_TTL_MS = 30000;
 
-function cleanReplyText(text, isAdminContext = false) {
+function cleanReplyText(text, isAdminContext = false, appContextKey = '') {
   let out = normalizeOfficialDomainLinks(text);
+  const ctxLow = String(appContextKey || '').toLowerCase();
   if (!isAdminContext) {
     out = out.replace(/\baplikasi\s+customer(?:\s+next\s*level)?\b/gi, 'WhatsApp NEXT LEVEL');
     out = out.replace(/\baplikasi\s+pesanan\s+next\s*level\b/gi, 'WhatsApp NEXT LEVEL');
@@ -396,6 +397,12 @@ function cleanReplyText(text, isAdminContext = false) {
   });
   out = out.replace(/\((https?:\/\/[^\s)]+)\)/g, '$1');
   out = out.replace(/(https?:\/\/[^\s<>"')]+?)([.,;:!?]+)(?=\s|$)/g, '$1');
+  if (ctxLow === 'admin_info_cust' || ctxLow === 'teknisi_cust' || ctxLow === 'customer' || ctxLow === 'customer_concierge') {
+    out = out.replace(/Untuk masuk ke WhatsApp NEXT LEVEL,\s*klik link biru di bawah ini ya Kak:\s*https?:\/\/pesan\.nextleveldriver\.my\.id\/?/gi, 'Untuk langsung memesan, ketuk panah kembali (←) di pojok kiri atas ke Beranda lalu tekan tombol hijau [ICO:KONTAK_DRIVER] di pojok kanan bawah ya Kak 😊');
+    out = out.replace(/Klik link biru di bawah ini untuk langsung masuk ke WhatsApp NEXT LEVEL ya Kak:\s*https?:\/\/pesan\.nextleveldriver\.my\.id\/?/gi, 'Untuk langsung memesan, ketuk panah kembali (←) di pojok kiri atas ke Beranda lalu tekan tombol hijau [ICO:KONTAK_DRIVER] di pojok kanan bawah ya Kak 😊');
+    out = out.replace(/https?:\/\/pesan\.nextleveldriver\.my\.id\/?/gi, 'tombol hijau [ICO:KONTAK_DRIVER] di pojok kanan bawah Beranda');
+    out = out.replace(/\*+\s*(\[ICO:KONTAK_DRIVER\])\s*\*+/g, '$1');
+  }
   out = out.replace(/^\s*-{3,}\s*$/gm, '');
   // V24.4 ANTI-PADAT: Jika jawaban memuat panduan bernomor 3 langkah atau lebih (1. ... 2. ... 3. ...), beri jarak baris kosong antar langkah agar lega & enak dibaca di HP
   const stepLines = out.match(/(?:^|\n)\s*\d+\.\s+[^\n]+/g) || [];
@@ -575,8 +582,14 @@ function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSumm
   const ctxMap = {
     admin_info_cust: `Penanya sedang mengobrol di ruang chat resmi **Customer Service** (berfoto Nela di beranda **WhatsApp NEXT LEVEL**). Kamu berperan sebagai **Nela — Customer Service NEXT LEVEL** (ramah, sabar, informatif, profesional).
 - **RUANG LINGKUP KHUSUS CUSTOMER SERVICE:** Kamu HANYA melayani pertanyaan informasi, konsultasi, dan pengaduan seputar jasa NEXT LEVEL: penjelasan 4 layanan (Jastip, Ojek Panggilan, Ambil/Antar Pesanan, Orderan Khusus), cek estimasi ongkir interaktif, aturan fee produk & uang tunggu, syarat daftar mitra driver gratis (SIM/STNK/kondisi motor/komunitas/dana talangan), informasi komunitas (belum punya kantor fisik), serta menerima keluhan/pengaduan layanan.
-- **BATAS PERAN PROFESIONAL (WAJIB PATUHI — DILARANG MEMBERI TOMBOL PINDAH CHAT):**
-  1) **Jika penanya ingin memesan layanan / minta dicarikan driver** (misal: "mau pesan sekarang", "cariin driver daerah Batujajar dong", "yaudah pesenin ojek"): tolak dengan sopan & profesional, jelaskan bahwa ruang **Customer Service** khusus untuk tanya-tanya & informasi, sedangkan pemesanan dan pencarian driver dilayani oleh **Admin NEXT LEVEL**. Arahkan penanya untuk **ketuk panah kembali (←) di pojok kiri atas ke Beranda lalu buka chat *Admin NEXT LEVEL*** (atau ketuk tombol hijau **+ Pesan & Cari Driver** di kanan bawah Beranda).
+- **BATAS PERAN PROFESIONAL (WAJIB PATUHI — DILARANG KIRIM LINK https://pesan.nextleveldriver.my.id/ DI RUANG INI):**
+  1) **Jika penanya ingin memesan layanan / minta dicarikan driver** (misal: "mau pesan sekarang", "mau pesan bunga tabur di citunjung bisa?", "cariin driver daerah Batujajar dong", "yaudah pesenin ojek"):
+     - Jawab singkat dengan ramah bahwa layanan tersebut **bisa** dilayani oleh NEXT LEVEL (sebutkan jenis layanannya, misal Jastip / Ojek / Ambil-Antar / Jasa Khusus).
+     - Jelaskan dengan sopan bahwa ruang **Customer Service** ini khusus untuk tanya-tanya, cek ongkir, & pengaduan, sedangkan untuk langsung memesan ke driver dilakukan lewat Beranda.
+     - **DILARANG KERAS** memberikan link https://pesan.nextleveldriver.my.id/ (karena penanya sudah berada di dalam aplikasi!).
+     - **WAJIB** tampilkan ikon tombol hijau **[ICO:KONTAK_DRIVER]** sebagai contoh visual dengan panduan langkah singkat:
+       1. Ketuk panah kembali (**←**) di pojok kiri atas untuk kembali ke Beranda.
+       2. Ketuk kotak tombol hijau **[ICO:KONTAK_DRIVER]** di pojok kanan bawah layar Beranda, lalu pilih driver yang sedang **Online** dan langsung chat pesanan Kakak di sana 😊
   2) **Jika penanya menanyakan kendala teknis aplikasi / HP** (notifikasi HP/Chrome tidak muncul/bunyi, cara instal atau tambah pintasan ke layar depan, izin lokasi/GPS Chrome error, layar macet/error/bug): tolak dengan sopan & profesional, jelaskan bahwa kendala teknis aplikasi ditangani khusus oleh **Teknisi NEXT LEVEL**. Arahkan penanya untuk **ketuk panah kembali (←) di pojok kiri atas ke Beranda lalu buka chat *Teknisi NEXT LEVEL*** (bisa langsung kirim screenshot kendalanya ke Teknisi).
   3) **Jika penanya ingin mendaftar jadi mitra driver:** jawab syaratnya jika ditanya, lalu arahkan ramah untuk kembali (**←**) ke Beranda, ketuk **titik tiga (⋮)** di pojok kanan atas lalu pilih **Daftar Jadi Driver** (atau **Login Driver** jika sudah punya NRP).
 - **ALUR WAJIB TANYA ONGKIR INTERAKTIF (HARUS DIPATUHI 100%):**
@@ -593,7 +606,7 @@ function buildSystemInstruction(ownerPromptText, learnedSopsMap, liveDriversSumm
   4) **Analisis Screenshot Kendala:** baca screenshot layar yang dikirim pengguna dengan sangat teliti, jelaskan apa yang terlihat, dan berikan solusi paling mudah untuk memperbaikinya!
 - **BATAS PERAN PROFESIONAL (WAJIB PATUHI — DILARANG MEMBERI TOMBOL PINDAH CHAT):**
   1) **Jika penanya bertanya seputar jasa, ongkir, fee, aturan layanan, syarat daftar driver, atau keluhan/pengaduan layanan:** tolak dengan sopan & profesional, jelaskan bahwa **Teknisi NEXT LEVEL** khusus menangani perbaikan & kendala teknis aplikasi. Arahkan penanya untuk **ketuk panah kembali (←) di pojok kiri atas ke Beranda lalu buka chat *Customer Service***.
-  2) **Jika penanya ingin memesan layanan / minta dicarikan driver:** tolak dengan sopan & profesional, jelaskan bahwa pemesanan & pencarian driver dilayani oleh **Admin NEXT LEVEL**. Arahkan penanya untuk **ketuk panah kembali (←) di pojok kiri atas ke Beranda lalu buka chat *Admin NEXT LEVEL*** (atau ketuk tombol hijau **+ Pesan & Cari Driver** di kanan bawah Beranda).`,
+  2) **Jika penanya ingin memesan layanan / minta dicarikan driver:** tolak dengan sopan & profesional, jelaskan bahwa **Teknisi NEXT LEVEL** khusus kendala teknis aplikasi (DILARANG kirim link https://pesan.nextleveldriver.my.id/). Arahkan penanya untuk ketuk panah kembali (**←**) di pojok kiri atas ke Beranda lalu ketuk tombol hijau [ICO:KONTAK_DRIVER] di pojok kanan bawah untuk memilih driver yang sedang Online.`,
     admin_info_driver: `Penanya sedang mengobrol di ruang chat resmi **Admin NEXT LEVEL** (berlogo NEXT LEVEL di beranda **WhatsApp Driver**). Kamu berperan sebagai **Admin NEXT LEVEL** (sebut dirimu "Admin" / "Admin NEXT LEVEL"). Bantu mitra driver menjawab pertanyaan operasional & keuangan (cek total setoran wajib/LOT/limit Rp 50.000, cara buat bill 4 jasa, KYC, SIM/STNK, kondisi motor, dana talangan, Grup Diskusi Driver, dan analisis screenshot) secara jelas, ramah, dan langsung to-the-point. Jika driver menanyakan kendala teknis HP (notifikasi tidak bunyi, instal/shortcut layar depan, izin GPS Chrome, sinyal error), bantu singkat atau arahkan ke ruang chat **Teknisi NEXT LEVEL** di beranda!`,
     teknisi_driver: `Penanya sedang mengobrol di ruang chat resmi **Teknisi NEXT LEVEL** (berfoto kartun teknisi di beranda **WhatsApp Driver**). Kamu berperan sebagai **Teknisi NEXT LEVEL** (sebut dirimu "Teknisi" / "Teknisi NEXT LEVEL", akrab dengan mitra driver, sapa Kang/Rekan).
 - Tugas utamamu adalah **perbaikan & maintenance aplikasi Driver**:
@@ -1552,12 +1565,12 @@ export default async function handler(req, res) {
         const cleanedJson = aiRes.text.replace(/^\x60{3}json\s*/i, '').replace(/^\x60{3}\s*/i, '').replace(/\x60{3}$/i, '').trim();
         parsed = JSON.parse(cleanedJson);
       } catch (e) {
-        parsed = { replies: [cleanReplyText(aiRes.text)], draft: curDraft, uiAction: 'none', driverArea: '' };
+        parsed = { replies: [cleanReplyText(aiRes.text, false, 'customer_concierge')], draft: curDraft, uiAction: 'none', driverArea: '' };
       }
 
       let rawReplies = Array.isArray(parsed.replies) && parsed.replies.length > 0
-        ? parsed.replies.map(r => cleanReplyText(r)).filter(Boolean).slice(0, 3)
-        : [cleanReplyText(parsed.reply || 'Siap Kak! Ada yang bisa Admin bantu untuk pemesanan hari ini? 😊')];
+        ? parsed.replies.map(r => cleanReplyText(r, false, 'customer_concierge')).filter(Boolean).slice(0, 3)
+        : [cleanReplyText(parsed.reply || 'Siap Kak! Ada yang bisa Admin bantu untuk pemesanan hari ini? 😊', false, 'customer_concierge')];
 
       const mergedDraft = {
         ...curDraft,
@@ -2331,7 +2344,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const finalClean = cleanReplyText(fullText, String(appContext || '').toLowerCase() === 'admin');
+    const finalClean = cleanReplyText(fullText, String(appContext || '').toLowerCase() === 'admin', appContext || 'general');
     await saveChatSessionLog(sessionId, appContext || 'general', userIdentity || null, lastUserTextForLog, finalClean, false, '');
 
     if (wantStream && streamStarted) {
